@@ -229,15 +229,14 @@ In second step 'Choice of Learning Set categories and size', where the learning 
 
         return clean_np_features, classif_ids, used_features, np_medians_per_feat
 
-    @staticmethod
     def build_classifier(
-        features: np.ndarray, classif_ids: ClassifIDListT
+        self, features: np.ndarray, classif_ids: ClassifIDListT
     ) -> OurRandomForestClassifier:
         """
         Build the classifier model and train it with the data & target ids.
         """
         logger.info("Training the classifier")
-        ret = OurRandomForestClassifier()
+        ret = OurRandomForestClassifier(workers=self.config.get_workers())
         ret.learn_from(features, classif_ids)
         logger.info("Done training the classifier")
 
@@ -377,7 +376,12 @@ In second step 'Choice of Learning Set categories and size', where the learning 
             return "All CNN present for %d" % proj_id
         # Do reasonable chunks so we can see logs...
         nb_rows = 0
-        extractor = DeepFeaturesExtractor(self.vault, self.models_dir)
+        extractor = DeepFeaturesExtractor(
+            self.vault,
+            self.models_dir,
+            batch_size=self.config.get_batch_size(),
+            workers=self.config.get_workers(),
+        )
         while len(ids_and_images) > 0:
             chunk = {}
             for objid, img in ids_and_images.items():

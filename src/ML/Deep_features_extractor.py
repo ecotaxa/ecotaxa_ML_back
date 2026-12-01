@@ -34,15 +34,22 @@ class DeepFeaturesExtractor(MachineLearningBase):
     Extract CNN features from a set of objects for which renew is necessary.
     """
 
-    BATCH_SIZE = 16  # size of images batches in GPU memory
-    WORKERS = 10  # number of parallel threads to prepare batches
-
-    def __init__(self, vault: Vault, model_dir: SavedModels):
+    def __init__(
+        self,
+        vault: Vault,
+        model_dir: SavedModels,
+        batch_size: int,
+        workers: int,
+    ):
         """
         :param vault: the vault for finding images
         :param model_dir: directory to read stored models
+        :param batch_size: size of images batches in GPU memory
+        :param workers: number of parallel threads to prepare batches
         """
         super().__init__(vault, model_dir)
+        self.batch_size = batch_size
+        self.workers = workers
 
     def run(self, ids_and_images: Dict[ObjectIDT, str], model_name: str):
         logger.info("Load feature extractor and dimensionality reducer")
@@ -74,14 +81,14 @@ class DeepFeaturesExtractor(MachineLearningBase):
             labels=None,
             classes=None,
             # NB: we don't need the labels here, we just run images through the network
-            batch_size=self.BATCH_SIZE,
+            batch_size=self.batch_size,
             augment=False,
             shuffle=False,
             crop=crop,
         )
         # extract features by going through the batches
         full_features = my_fe.predict(
-            batches, max_queue_size=max(10, self.WORKERS * 2), workers=self.WORKERS
+            batches, max_queue_size=max(10, self.workers * 2), workers=self.workers
         )
         # and reduce their dimension
         reduced_features = pca.transform(full_features)

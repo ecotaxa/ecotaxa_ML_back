@@ -20,3 +20,7 @@ VAULT_DIR = /eco_data/vault
 JOBS_DIR = /eco_data/temptask
 # CNN models. ro by the back-end.
 MODELSAREA = /home/ecotaxa/models
+
+# Optional ML tuning / resource limits
+# BATCH_SIZE = 16
+# WORKERS = 10

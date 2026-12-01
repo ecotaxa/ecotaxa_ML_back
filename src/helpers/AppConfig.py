@@ -67,6 +67,14 @@ class Config(object):
     def jobs_dir(self) -> str:
         return self._get("JOBS_DIR", mandatory=True)
 
+    def get_batch_size(self) -> int:
+        val = self._get("BATCH_SIZE")
+        return int(val) if val else 16
+
+    def get_workers(self) -> int:
+        val = self._get("WORKERS")
+        return int(val) if val else 10
+
     # def common_folder(self) -> Optional[str]:
     #     return self._get("SERVERLOADAREA", mandatory=False)
 
@@ -245,6 +253,8 @@ class Config(object):
 
         self.get_db_credentials(read_only=False)
         self.get_db_credentials(read_only=True)
+        self.get_batch_size()
+        self.get_workers()
         # self.get_thumbnails_limit()
         # self.secret_key()
         # self.get_app_manager()

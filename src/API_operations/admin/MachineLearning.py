@@ -69,7 +69,12 @@ class MachineLearningService(Service):
         pd_csv.seek(0)
         reducer.run(pd_csv, out_model)
         # Try a bit
-        extractor = DeepFeaturesExtractor(vault=self.vault, model_dir=self.models_dir)
+        extractor = DeepFeaturesExtractor(
+            vault=self.vault,
+            model_dir=self.models_dir,
+            batch_size=self.config.get_batch_size(),
+            workers=self.config.get_workers(),
+        )
         pd_csv.seek(0)
         csv_out = extractor.test(pd_csv, out_model)
         csv_out.seek(0)

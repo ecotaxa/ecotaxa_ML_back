@@ -23,15 +23,13 @@ class OurRandomForestClassifier(object):
     N_ESTIMATORS = 300
     MIN_SAMPLES_LEAF = 5
     CLASS_WEIGHT = "balanced"
-    # CPU resources
-    WORKERS = 6
 
-    def __init__(self) -> None:
+    def __init__(self, workers: int) -> None:
         # We can build the classifier right away, it's just allocation
         self.cls = RandomForestClassifier(
             n_estimators=self.N_ESTIMATORS,
             min_samples_leaf=self.MIN_SAMPLES_LEAF,
-            n_jobs=self.WORKERS,
+            n_jobs=workers,
             class_weight=self.CLASS_WEIGHT,
             verbose=True,
         )  # TODO: verbose sends logs we can't see :(

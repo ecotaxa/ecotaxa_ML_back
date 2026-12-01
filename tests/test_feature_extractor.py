@@ -30,7 +30,7 @@ def saved_models():
 
 @pytest.fixture
 def deep_extractor(vault, saved_models):
-    return DeepFeaturesExtractor(vault, saved_models)
+    return DeepFeaturesExtractor(vault, saved_models, batch_size=16, workers=10)
 
 
 @pytest.fixture
