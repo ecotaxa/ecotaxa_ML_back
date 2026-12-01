@@ -64,6 +64,10 @@ class GPUPredictForProject(PredictForProject):
             self.session, self._get_owner_id(), Action.ANNOTATE, self.req.project_id
         )
 
+        if not req.features and not req.use_scn:
+            self.report_no_features()
+            return
+
         if req.use_scn:
             self.update_progress(5, "Ensuring deep learning features are present")
             self.ensure_deep_features(tgt_prj)
@@ -80,16 +84,18 @@ class GPUPredictForProject(PredictForProject):
         if ls_size > self.MAX_LEARNING_SET_SIZE:
             self.report_ls_too_large(ls_size)
             return
-
-        training = TrainingBO.create_one(
-            self.session, user.id, f"Prediction in {tgt_prj.projid}"
-        )
+        if np_feature_vals.shape[1] == 0:
+            self.report_no_features()
+            return
 
         self.update_progress(20, "Training the classifier")
         classifier = self.build_classifier(np_feature_vals, classif_ids)
 
         self.update_progress(25, "Retrieving objects to classify")
         target_result = self.select_target(tgt_prj, used_features)
+        training = TrainingBO.create_one(
+            self.session, user.id, f"Prediction in {tgt_prj.projid}"
+        )
         nb_rows = self.classify(
             training, target_result, classifier, used_features, np_medians_per_feat
         )
@@ -121,6 +127,12 @@ In second step 'Choice of Learning Set categories and size', where the learning 
             errors=["Learning set is too large"], infos={"status": "error"}
         )
         self.update_progress(100, "Done")
+
+    def report_no_features(self) -> None:
+        logger.error("No usable features for prediction")
+        self.set_job_result(
+            errors=["No usable features for prediction"], infos={"status": "error"}
+        )
 
     def build_learning_set(
         self, req: PredictionReq
@@ -198,7 +210,7 @@ In second step 'Choice of Learning Set categories and size', where the learning 
         # In case, add deep features
         if self.req.use_scn:
             self.update_progress(15, "Retrieving deep features")
-            logger.info("Adding 50 deep features")
+            logger.info("Adding 50 columns for deep features")
             np_deep_features = DeepFeatures.np_read_for_objects(
                 self.ro_session, obj_ids
             )
@@ -319,6 +331,10 @@ In second step 'Choice of Learning Set categories and size', where the learning 
             done_count += len(obj_ids)
             progress = 25 + (75 * done_count / total_rows)
             self.update_progress(progress, "Classified %d rows" % done_count)
+        if nb_changes == 0:
+            self.session.rollback()
+            logger.info("Classify done with 0 changes, rolled back.")
+            return 0
         # Full update of projects_taxo_stat, we don't do incremental like in the API call
         ProjectBO.update_taxo_stats(self.session, self.req.project_id)
         self.session.commit()

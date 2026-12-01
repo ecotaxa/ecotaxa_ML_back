@@ -3,6 +3,7 @@ import os
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
 from psycopg2.errors import DeadlockDetected, UniqueViolation
 from sqlalchemy.exc import IntegrityError, OperationalError
@@ -237,3 +238,195 @@ def test_ensure_deep_features_for_accepts_project_orm_object(monkeypatch):
     assert diag == "All CNN present for 42"
     find_missing_mock.assert_called_once_with(job.ro_session, prj)
     job.ro_session.rollback.assert_called_once()
+
+
+def _make_prediction_job(req: PredictionReq) -> GPUPredictForProject:
+    job = GPUPredictForProject.__new__(GPUPredictForProject)
+    job.job_id = 123
+    job.req = req
+    job.temp_for_jobs = MagicMock()
+    job.temp_for_jobs.base_dir_for.return_value = "/tmp/job_123"
+    job.session = MagicMock()
+    job.ro_session = MagicMock()
+    job._get_owner_id = MagicMock(return_value=1)
+    job.update_progress = MagicMock()
+    job.set_job_result = MagicMock()
+    return job
+
+
+def test_do_prediction_with_zero_features_and_no_scn_reports_error(monkeypatch):
+    req = PredictionReq(project_id=1, source_project_ids=[2], features=[], use_scn=False)
+    job = _make_prediction_job(req)
+
+    user = SimpleNamespace(id=1)
+    tgt_prj = SimpleNamespace(projid=1)
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.RightsBO.user_wants",
+        MagicMock(return_value=(user, tgt_prj)),
+    )
+    build_ls_mock = MagicMock()
+    monkeypatch.setattr(job, "build_learning_set", build_ls_mock)
+    create_training_mock = MagicMock()
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.TrainingBO.create_one",
+        create_training_mock,
+    )
+    build_cls_mock = MagicMock()
+    monkeypatch.setattr(job, "build_classifier", build_cls_mock)
+
+    job.do_prediction()
+
+    build_ls_mock.assert_not_called()
+    create_training_mock.assert_not_called()
+    build_cls_mock.assert_not_called()
+    job.set_job_result.assert_called_once_with(
+        errors=["No usable features for prediction"], infos={"status": "error"}
+    )
+
+
+def test_do_prediction_when_all_features_dropped_reports_error(monkeypatch):
+    req = PredictionReq(
+        project_id=1, source_project_ids=[2], features=["fre.area"], use_scn=False
+    )
+    job = _make_prediction_job(req)
+
+    user = SimpleNamespace(id=1)
+    tgt_prj = SimpleNamespace(projid=1)
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.RightsBO.user_wants",
+        MagicMock(return_value=(user, tgt_prj)),
+    )
+    monkeypatch.setattr(
+        job,
+        "build_learning_set",
+        MagicMock(return_value=(np.empty((5, 0)), [1, 2, 1, 2, 1], [], {})),
+    )
+    create_training_mock = MagicMock()
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.TrainingBO.create_one",
+        create_training_mock,
+    )
+    build_cls_mock = MagicMock()
+    monkeypatch.setattr(job, "build_classifier", build_cls_mock)
+
+    job.do_prediction()
+
+    create_training_mock.assert_not_called()
+    build_cls_mock.assert_not_called()
+    job.set_job_result.assert_called_once_with(
+        errors=["No usable features for prediction"], infos={"status": "error"}
+    )
+
+
+def test_do_prediction_with_zero_user_features_and_scn_succeeds(monkeypatch):
+    req = PredictionReq(project_id=1, source_project_ids=[2], features=[], use_scn=True)
+    job = _make_prediction_job(req)
+
+    user = SimpleNamespace(id=1)
+    tgt_prj = SimpleNamespace(projid=1)
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.RightsBO.user_wants",
+        MagicMock(return_value=(user, tgt_prj)),
+    )
+    ensure_deep_mock = MagicMock()
+    monkeypatch.setattr(job, "ensure_deep_features", ensure_deep_mock)
+    monkeypatch.setattr(
+        job,
+        "build_learning_set",
+        MagicMock(return_value=(np.ones((5, 50)), [1, 2, 1, 2, 1], [], {})),
+    )
+    training = MagicMock()
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.TrainingBO.create_one",
+        MagicMock(return_value=training),
+    )
+    classifier = MagicMock()
+    build_cls_mock = MagicMock(return_value=classifier)
+    monkeypatch.setattr(job, "build_classifier", build_cls_mock)
+    monkeypatch.setattr(job, "select_target", MagicMock(return_value="target_res"))
+    monkeypatch.setattr(job, "classify", MagicMock(return_value=4))
+
+    job.do_prediction()
+
+    ensure_deep_mock.assert_called_once_with(tgt_prj)
+    build_cls_mock.assert_called_once()
+    job.set_job_result.assert_called_once_with(errors=[], infos={"rowcount": 4})
+
+
+def test_classify_with_zero_objects_rolls_back_and_does_not_commit(monkeypatch):
+    job = GPUPredictForProject.__new__(GPUPredictForProject)
+    job.CHUNK_SIZE = 2
+    job.req = SimpleNamespace(use_scn=False, project_id=1)
+    job.ro_session = MagicMock()
+    job.session = MagicMock()
+    job.update_progress = MagicMock()
+
+    tgt_res = _FakeResult([])
+    classifier = MagicMock()
+    update_stats_mock = MagicMock()
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.ProjectBO.update_taxo_stats",
+        update_stats_mock,
+    )
+
+    nb_changes = job.classify(MagicMock(), tgt_res, classifier, ["fre.area"], {})
+
+    assert nb_changes == 0
+    classifier.predict_all.assert_not_called()
+    update_stats_mock.assert_not_called()
+    job.session.commit.assert_not_called()
+    job.session.rollback.assert_called_once()
+
+
+def test_do_prediction_with_zero_target_objects_creates_training_after_progress_and_rolls_back(
+    monkeypatch,
+):
+    req = PredictionReq(
+        project_id=1, source_project_ids=[2], features=["fre.area"], use_scn=False
+    )
+    job = _make_prediction_job(req)
+    job.CHUNK_SIZE = 10
+
+    events = []
+    job.update_progress.side_effect = lambda pct, msg: events.append(
+        ("progress", pct)
+    )
+    job.session.rollback.side_effect = lambda: events.append(("rollback",))
+
+    def fake_create_one(*args, **kwargs):
+        events.append(("create_training",))
+        return MagicMock()
+
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.TrainingBO.create_one", fake_create_one
+    )
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.RightsBO.user_wants",
+        MagicMock(return_value=(SimpleNamespace(id=1), SimpleNamespace(projid=1))),
+    )
+    monkeypatch.setattr(
+        job,
+        "build_learning_set",
+        MagicMock(return_value=(np.ones((5, 1)), [1, 2, 1, 2, 1], ["fre.area"], {})),
+    )
+    monkeypatch.setattr(job, "build_classifier", MagicMock(return_value=MagicMock()))
+    monkeypatch.setattr(job, "select_target", MagicMock(return_value=_FakeResult([])))
+    update_stats_mock = MagicMock()
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.ProjectBO.update_taxo_stats",
+        update_stats_mock,
+    )
+
+    job.do_prediction()
+
+    assert events == [
+        ("progress", 10),
+        ("progress", 20),
+        ("progress", 25),
+        ("create_training",),
+        ("rollback",),
+        ("progress", 100),
+    ]
+    job.session.commit.assert_not_called()
+    update_stats_mock.assert_not_called()
+    job.set_job_result.assert_called_once_with(errors=[], infos={"rowcount": 0})
