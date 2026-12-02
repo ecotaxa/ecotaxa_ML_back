@@ -286,6 +286,7 @@ In second step 'Choice of Learning Set categories and size', where the learning 
         done_count = 0
         nb_changes = 0
         while True:
+            self.exit_if_killed()
             obj_ids: ObjectIDListT = []
             unused: ClassifIDListT = []
             np_chunk = FeatureConsistentProjectSet.np_read(
@@ -334,6 +335,7 @@ In second step 'Choice of Learning Set categories and size', where the learning 
             self.session.rollback()
             logger.info("Classify done with 0 changes, rolled back.")
             return 0
+        self.exit_if_killed()
         # Full update of projects_taxo_stat, we don't do incremental like in the API call
         ProjectBO.update_taxo_stats(self.session, self.req.project_id)
         self.session.commit()
@@ -359,6 +361,7 @@ In second step 'Choice of Learning Set categories and size', where the learning 
             )
             self.ro_session.rollback()
         for a_project in [tgt_project] + src_projects:
+            self.exit_if_killed()
             diag = self._ensure_deep_features_for(a_project, model_name)
             logger.info(diag)
 
@@ -383,6 +386,7 @@ In second step 'Choice of Learning Set categories and size', where the learning 
             workers=self.config.get_workers(),
         )
         while len(ids_and_images) > 0:
+            self.exit_if_killed()
             chunk = {}
             for objid, img in ids_and_images.items():
                 chunk[objid] = img

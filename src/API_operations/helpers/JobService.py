@@ -22,6 +22,12 @@ logger = get_logger(__name__)
 ArgsDict = Dict[str, Any]
 
 
+class JobKilled(Exception):
+    """Raised when the job has been marked Killed in the database."""
+
+    pass
+
+
 class JobServiceBase(Service, LogEmitter, ABC):
     """
     Common methods and data for asynchronous and long operations.
@@ -80,6 +86,8 @@ class JobServiceBase(Service, LogEmitter, ABC):
         """
         try:
             self.do_background()
+        except JobKilled:
+            self.session.rollback()
         except Exception as e:
             # If the exception damaged the session, we might end up in:
             # sqlalchemy.exc.InternalError: (psycopg2.errors.InFailedSqlTransaction)
@@ -153,8 +161,38 @@ class JobServiceBase(Service, LogEmitter, ABC):
         job.updated_on = DateTime.now_time()
         return job
 
+    @staticmethod
+    def _is_job_killed(state: Optional[str], progress_msg: Optional[str]) -> bool:
+        return (
+            state == DBJobStateEnum.Error
+            and progress_msg == JobBO.KILLED_MESSAGE
+        )
+
+    def is_killed(self) -> bool:
+        """
+        Check if the DB job has been marked as killed.
+        """
+        if not getattr(self, "job_id", None):
+            return False
+        row = (
+            self.session.query(Job.state, Job.progress_msg)
+            .filter(Job.id == self.job_id)
+            .first()
+        )
+        if row is None:
+            return False
+        return self._is_job_killed(row[0], row[1])
+
+    def exit_if_killed(self) -> None:
+        if self.is_killed():
+            logger.info("Job detected kill, exiting")
+            raise JobKilled()
+
     def update_progress(self, percent: int, message: str):
         with JobBO.get_for_update(self.session, self.job_id) as job_bo:
+            if self._is_job_killed(job_bo.state, job_bo.progress_msg):
+                logger.info("Job detected kill, exiting")
+                raise JobKilled()
             job_bo.progress_pct = percent
             job_bo.progress_msg = message
 

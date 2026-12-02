@@ -430,3 +430,179 @@ def test_do_prediction_with_zero_target_objects_creates_training_after_progress_
     job.session.commit.assert_not_called()
     update_stats_mock.assert_not_called()
     job.set_job_result.assert_called_once_with(errors=[], infos={"rowcount": 0})
+
+
+def test_is_killed_and_exit_if_killed(monkeypatch):
+    from API_operations.helpers.JobService import JobKilled
+
+    info_mock = MagicMock()
+    monkeypatch.setattr("API_operations.helpers.JobService.logger.info", info_mock)
+
+    job = GPUPredictForProject.__new__(GPUPredictForProject)
+    job.job_id = 42
+    job.session = MagicMock()
+
+    # Running job -> not killed
+    job.session.query.return_value.filter.return_value.first.return_value = (
+        DBJobStateEnum.Running,
+        "Running",
+    )
+    assert job.is_killed() is False
+    job.exit_if_killed()
+
+    # Error job with another message -> not killed
+    job.session.query.return_value.filter.return_value.first.return_value = (
+        DBJobStateEnum.Error,
+        "Some error",
+    )
+    assert job.is_killed() is False
+    job.exit_if_killed()
+
+    # Error job with KILLED_MESSAGE -> killed
+    job.session.query.return_value.filter.return_value.first.return_value = (
+        DBJobStateEnum.Error,
+        JobBO.KILLED_MESSAGE,
+    )
+    assert job.is_killed() is True
+    with pytest.raises(JobKilled):
+        job.exit_if_killed()
+    info_mock.assert_called_once_with("Job detected kill, exiting")
+
+
+def test_classify_exits_when_killed_between_chunks(monkeypatch):
+    from API_operations.helpers.JobService import JobKilled
+
+    info_mock = MagicMock()
+    monkeypatch.setattr("API_operations.helpers.JobService.logger.info", info_mock)
+
+    job = GPUPredictForProject.__new__(GPUPredictForProject)
+    job.job_id = 42
+    job.CHUNK_SIZE = 2
+    job.req = SimpleNamespace(use_scn=False, project_id=1)
+    job.ro_session = MagicMock()
+    job.session = MagicMock()
+    job.update_progress = MagicMock()
+
+    # First chunk check: not killed; second chunk check: killed
+    job.session.query.return_value.filter.return_value.first.side_effect = [
+        (DBJobStateEnum.Running, "Running"),
+        (DBJobStateEnum.Error, JobBO.KILLED_MESSAGE),
+    ]
+
+    tgt_res = _FakeResult([(1, None, 1.0), (2, None, 2.0), (3, None, 3.0)])
+    classifier = MagicMock()
+    classifier.predict_all.return_value = ([1, 1], [1.0, 1.0])
+
+    target_obj_set = MagicMock()
+    target_obj_set.classify_auto_mult.return_value = (2, {})
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.EnumeratedObjectSet",
+        MagicMock(return_value=target_obj_set),
+    )
+    update_stats_mock = MagicMock()
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.ProjectBO.update_taxo_stats",
+        update_stats_mock,
+    )
+
+    with pytest.raises(JobKilled):
+        job.classify(MagicMock(), tgt_res, classifier, ["fre.area"], {})
+
+    info_mock.assert_called_once_with("Job detected kill, exiting")
+    classifier.predict_all.assert_called_once()
+    update_stats_mock.assert_not_called()
+
+
+def test_ensure_deep_features_for_exits_when_killed_between_chunks(monkeypatch):
+    from API_operations.helpers.JobService import JobKilled
+    from DB.Project import Project
+
+    info_mock = MagicMock()
+    monkeypatch.setattr("API_operations.helpers.JobService.logger.info", info_mock)
+
+    job = GPUPredictForProject.__new__(GPUPredictForProject)
+    job.job_id = 42
+    job.DEEP_EXTRACT_CHUNK = 2
+    job.ro_session = MagicMock()
+    job.session = MagicMock()
+    job.vault = MagicMock()
+    job.models_dir = MagicMock()
+    job.config = MagicMock()
+    job.config.get_batch_size.return_value = 32
+    job.config.get_workers.return_value = 1
+
+    job.session.query.return_value.filter.return_value.first.side_effect = [
+        (DBJobStateEnum.Running, "Running"),
+        (DBJobStateEnum.Error, JobBO.KILLED_MESSAGE),
+    ]
+
+    prj = Project(projid=42, title="Test", instrument_id="Zooscan")
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.DeepFeatures.find_missing",
+        MagicMock(return_value={1: "a.png", 2: "b.png", 3: "c.png"}),
+    )
+    extractor_instance = MagicMock()
+    extractor_instance.run.return_value = MagicMock()
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.DeepFeaturesExtractor",
+        MagicMock(return_value=extractor_instance),
+    )
+    save_mock = MagicMock(return_value=2)
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.DeepFeatures.save",
+        save_mock,
+    )
+
+    with pytest.raises(JobKilled):
+        job._ensure_deep_features_for(prj, "SCN_zooscan_group1")
+
+    info_mock.assert_called_once_with("Job detected kill, exiting")
+    extractor_instance.run.assert_called_once()
+    save_mock.assert_called_once()
+
+
+def test_update_progress_exits_when_killed_without_overwriting_message(monkeypatch):
+    from API_operations.helpers.JobService import JobKilled
+
+    info_mock = MagicMock()
+    monkeypatch.setattr("API_operations.helpers.JobService.logger.info", info_mock)
+
+    job = GPUPredictForProject.__new__(GPUPredictForProject)
+    job.job_id = 42
+    job.session = MagicMock()
+
+    job_bo = MagicMock()
+    job_bo.state = DBJobStateEnum.Error
+    job_bo.progress_msg = JobBO.KILLED_MESSAGE
+    job_bo.__enter__ = MagicMock(return_value=job_bo)
+    job_bo.__exit__ = MagicMock(return_value=False)
+
+    monkeypatch.setattr(
+        "API_operations.helpers.JobService.JobBO.get_for_update",
+        MagicMock(return_value=job_bo),
+    )
+
+    with pytest.raises(JobKilled):
+        job.update_progress(50, "Classified 100 rows")
+
+    info_mock.assert_called_once_with("Job detected kill, exiting")
+    assert job_bo.progress_msg == JobBO.KILLED_MESSAGE
+
+
+def test_run_in_background_handles_job_killed_cleanly(monkeypatch):
+    from API_operations.helpers.JobService import JobKilled
+
+    job = GPUPredictForProject.__new__(GPUPredictForProject)
+    job.job_id = 42
+    job.session = MagicMock()
+    job.do_background = MagicMock(side_effect=JobKilled())
+    get_for_update_mock = MagicMock()
+    monkeypatch.setattr(
+        "API_operations.helpers.JobService.JobBO.get_for_update",
+        get_for_update_mock,
+    )
+
+    job.run_in_background()
+
+    job.session.rollback.assert_called_once()
+    get_for_update_mock.assert_not_called()
