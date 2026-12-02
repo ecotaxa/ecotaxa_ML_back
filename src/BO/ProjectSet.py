@@ -213,6 +213,8 @@ class FeatureConsistentProjectSet(object):
             obj_ids.append(objid)
             classif_ids.append(classif_id)
             features_list.append(vals)
+        if not features_list:
+            return np.empty((0, len(columns)), dtype=np.float32)
         # TODO: float32 is a shameless attempt to save memory
         np_table = np.array(features_list, dtype=np.float32)
         return np_table

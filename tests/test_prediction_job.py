@@ -708,3 +708,181 @@ def test_classify_logs_progress(monkeypatch):
     assert "Project 7: classified 2/3 objects (66.7%)" in logged
     assert "Project 7: classified 3/3 objects (100.0%)" in logged
     assert "Classify done." in logged
+
+
+def test_np_read_empty_returns_2d_array():
+    from BO.ProjectSet import FeatureConsistentProjectSet
+
+    obj_ids = []
+    classif_ids = []
+    arr_0 = FeatureConsistentProjectSet.np_read(iter([]), 0, [], obj_ids, classif_ids, {})
+    assert arr_0.shape == (0, 0)
+
+    arr_2 = FeatureConsistentProjectSet.np_read(
+        iter([]), 0, ["fre.area", "obj.depth_min"], obj_ids, classif_ids, {}
+    )
+    assert arr_2.shape == (0, 2)
+
+
+def test_build_learning_set_empty_with_no_features_and_scn(monkeypatch):
+    req = PredictionReq(project_id=1, source_project_ids=[2], features=[], use_scn=True)
+    job = _make_prediction_job(req)
+
+    fake_ls = MagicMock()
+    fake_ls.np_read_all.return_value = (np.array([], dtype=np.float32), [], [])
+    fake_ls.np_stats.return_value = ({}, {})
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.LimitedInCategoriesProjectSet",
+        MagicMock(return_value=fake_ls),
+    )
+
+    clean_np, classif_ids, used_features, medians = job.build_learning_set(req)
+
+    assert clean_np.shape == (0, 0)
+    assert classif_ids == []
+    assert used_features == []
+    assert medians == {}
+
+
+def test_build_learning_set_empty_with_features(monkeypatch):
+    req = PredictionReq(
+        project_id=1, source_project_ids=[2], features=["fre.area"], use_scn=False
+    )
+    job = _make_prediction_job(req)
+
+    fake_ls = MagicMock()
+    fake_ls.np_read_all.return_value = (np.empty((0, 1), dtype=np.float32), [], [])
+    fake_ls.np_stats.return_value = ({"fre.area": np.nan}, {"fre.area": np.nan})
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.LimitedInCategoriesProjectSet",
+        MagicMock(return_value=fake_ls),
+    )
+
+    clean_np, classif_ids, used_features, medians = job.build_learning_set(req)
+
+    assert clean_np.shape[0] == 0
+    assert classif_ids == []
+    assert used_features == []
+    assert medians == {}
+
+
+def test_do_prediction_empty_learning_set_reports_error(monkeypatch):
+    req = PredictionReq(project_id=1, source_project_ids=[2], features=[], use_scn=True)
+    job = _make_prediction_job(req)
+
+    user = SimpleNamespace(id=1)
+    tgt_prj = SimpleNamespace(projid=1)
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.RightsBO.user_wants",
+        MagicMock(return_value=(user, tgt_prj)),
+    )
+    monkeypatch.setattr(job, "ensure_deep_features", MagicMock())
+    monkeypatch.setattr(
+        job,
+        "build_learning_set",
+        MagicMock(return_value=(np.empty((0, 0), dtype=np.float32), [], [], {})),
+    )
+    create_training_mock = MagicMock()
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.TrainingBO.create_one",
+        create_training_mock,
+    )
+    build_cls_mock = MagicMock()
+    monkeypatch.setattr(job, "build_classifier", build_cls_mock)
+
+    job.do_prediction()
+
+    create_training_mock.assert_not_called()
+    build_cls_mock.assert_not_called()
+    job.set_job_result.assert_called_once_with(
+        errors=["Learning set is empty"], infos={"status": "error"}
+    )
+
+
+@pytest.mark.parametrize("filters", [{}, {"taxo": None, "statusfilter": ""}])
+def test_do_prediction_cnn_only_exits_before_classification(monkeypatch, filters):
+    req = PredictionReq(
+        project_id=1,
+        source_project_ids=[1],
+        features=[],
+        categories=[0],
+        use_scn=True,
+    )
+    job = _make_prediction_job(req)
+    job.filters = filters
+
+    user = SimpleNamespace(id=1)
+    tgt_prj = SimpleNamespace(projid=1)
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.RightsBO.user_wants",
+        MagicMock(return_value=(user, tgt_prj)),
+    )
+    ensure_deep_mock = MagicMock()
+    monkeypatch.setattr(job, "ensure_deep_features", ensure_deep_mock)
+    build_ls_mock = MagicMock()
+    monkeypatch.setattr(job, "build_learning_set", build_ls_mock)
+    build_cls_mock = MagicMock()
+    monkeypatch.setattr(job, "build_classifier", build_cls_mock)
+    classify_mock = MagicMock()
+    monkeypatch.setattr(job, "classify", classify_mock)
+
+    job.do_prediction()
+
+    ensure_deep_mock.assert_called_once_with(tgt_prj)
+    build_ls_mock.assert_not_called()
+    build_cls_mock.assert_not_called()
+    classify_mock.assert_not_called()
+    job.update_progress.assert_any_call(100, "Deep learning features ensured")
+    job.set_job_result.assert_called_once_with(errors=[], infos={"rowcount": 0})
+
+
+@pytest.mark.parametrize(
+    "source_project_ids,categories,filters",
+    [
+        ([1], [0], {"taxo": "123"}),
+        ([2], [0], {}),
+        ([1], [123], {}),
+    ],
+)
+def test_do_prediction_non_cnn_only_proceeds_to_classification(
+    monkeypatch, source_project_ids, categories, filters
+):
+    req = PredictionReq(
+        project_id=1,
+        source_project_ids=source_project_ids,
+        features=[],
+        categories=categories,
+        use_scn=True,
+    )
+    job = _make_prediction_job(req)
+    job.filters = filters
+
+    user = SimpleNamespace(id=1)
+    tgt_prj = SimpleNamespace(projid=1)
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.RightsBO.user_wants",
+        MagicMock(return_value=(user, tgt_prj)),
+    )
+    ensure_deep_mock = MagicMock()
+    monkeypatch.setattr(job, "ensure_deep_features", ensure_deep_mock)
+    build_ls_mock = MagicMock(
+        return_value=(np.ones((5, 50)), [1, 2, 1, 2, 1], [], {})
+    )
+    monkeypatch.setattr(job, "build_learning_set", build_ls_mock)
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.TrainingBO.create_one",
+        MagicMock(return_value=MagicMock()),
+    )
+    build_cls_mock = MagicMock(return_value=MagicMock())
+    monkeypatch.setattr(job, "build_classifier", build_cls_mock)
+    monkeypatch.setattr(job, "select_target", MagicMock(return_value="target_res"))
+    classify_mock = MagicMock(return_value=2)
+    monkeypatch.setattr(job, "classify", classify_mock)
+
+    job.do_prediction()
+
+    ensure_deep_mock.assert_called_once_with(tgt_prj)
+    build_ls_mock.assert_called_once_with(req)
+    build_cls_mock.assert_called_once()
+    classify_mock.assert_called_once()
+    job.set_job_result.assert_called_once_with(errors=[], infos={"rowcount": 2})

@@ -72,6 +72,16 @@ class GPUPredictForProject(PredictForProject):
             self.update_progress(5, "Ensuring deep learning features are present")
             self.ensure_deep_features(tgt_prj)
 
+        if (
+            req.categories == [0]
+            and (not self.filters or not any(self.filters.values()))
+            and req.source_project_ids == [req.project_id]
+        ):  # Magic req sent by Web app
+            logger.info("CNN-generation only prediction, exiting")
+            self.update_progress(100, "Deep learning features ensured")
+            self.set_job_result(errors=[], infos={"rowcount": 0})
+            return
+
         self.update_progress(10, "Retrieving learning set data")
         (
             np_feature_vals,
@@ -81,6 +91,9 @@ class GPUPredictForProject(PredictForProject):
         ) = self.build_learning_set(req)
         self.ro_session.rollback()
         ls_size = np_feature_vals.shape[0]
+        if ls_size == 0:
+            self.report_empty_ls()
+            return
         if ls_size > self.MAX_LEARNING_SET_SIZE:
             self.report_ls_too_large(ls_size)
             return
@@ -128,6 +141,10 @@ In second step 'Choice of Learning Set categories and size', where the learning 
         )
         self.update_progress(100, "Done")
 
+    def report_empty_ls(self) -> None:
+        logger.error("Learning set is empty")
+        self.set_job_result(errors=["Learning set is empty"], infos={"status": "error"})
+
     def report_no_features(self) -> None:
         logger.error("No usable features for prediction")
         self.set_job_result(
@@ -159,6 +176,13 @@ In second step 'Choice of Learning Set categories and size', where the learning 
         np_learning_set, obj_ids, classif_ids = learning_set.np_read_all()
         obj_count = len(obj_ids)
         logger.info("Learning set is %s lines * %s columns", obj_count, nb_features)
+        if obj_count == 0:
+            return (
+                np.empty((0, nb_features), dtype=np.float32),
+                classif_ids,
+                [],
+                {},
+            )
 
         # Compute medians & variance per _present_ feature
         np_medians_per_feat, np_variances_per_feat = learning_set.np_stats(

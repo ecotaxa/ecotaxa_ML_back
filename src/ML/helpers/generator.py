@@ -8,6 +8,7 @@
 #
 
 # import lycon  # image loading, manipulation
+import os
 import sys
 
 import cv2 as cv
@@ -15,6 +16,10 @@ import numpy as np
 from imgaug import augmenters as iaa  # image manipulation
 from sklearn.preprocessing import MultiLabelBinarizer  # one-hot encoder
 from tensorflow.keras import utils
+
+from helpers.DynamicLogs import get_logger
+
+logger = get_logger(__name__)
 
 
 class EcoTaxaGenerator(utils.Sequence):
@@ -154,13 +159,16 @@ class EcoTaxaGenerator(utils.Sequence):
         # select and load images from this batch
         batch_paths = [self.images_paths[i] for i in indexes]
         # batch_orig_images = [lycon.load(p) / 255 for p in batch_paths]
-        # TODO: No idea why the 255
         batch_orig_images = []
         for p in batch_paths:
             red = cv.imread(p)
             if red is None:
-                # Image could not be read... TODO: tell somehow
+                if not os.path.exists(p):
+                    logger.error("IMAGE NOT FOUND: %s", p)
+                else:
+                    logger.error("IMAGE COULD NOT BE READ: %s", p)
                 continue
+            # TODO: No idea why the 255
             batch_orig_images.append(red / 255)
 
         # resize images to the input dimension of the network

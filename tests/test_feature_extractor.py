@@ -68,8 +68,41 @@ def test_deep_features_extractor(saved_models, deep_extractor, test_images):
     pd.testing.assert_frame_equal(res, expected, atol=tolerance, check_dtype=False)
 
 
-def test_missing_image(saved_models, deep_extractor, test_images):
+def test_missing_image(saved_models, deep_extractor, test_images, monkeypatch):
     assert THE_MODEL in saved_models.list()
-    test_images[100] = "foo" + test_images[100]  # Use a valid key from test_images
+    errors = []
+    monkeypatch.setattr(
+        "ML.helpers.generator.logger.error",
+        lambda msg, *args: errors.append(msg % args if args else msg),
+    )
+    missing_rel = "foo" + test_images[100]  # Use a valid key from test_images
+    test_images[100] = missing_rel
     with pytest.raises(Exception):
         deep_extractor.run(test_images, THE_MODEL)
+    assert any("IMAGE NOT FOUND:" in err and missing_rel in err for err in errors)
+
+
+def test_generator_logs_unreadable_image(tmp_path, monkeypatch):
+    from ML.helpers.generator import EcoTaxaGenerator
+
+    bad_img = tmp_path / "corrupt.png"
+    bad_img.write_bytes(b"not an image")
+    missing_img = tmp_path / "does_not_exist.png"
+
+    errors = []
+    monkeypatch.setattr(
+        "ML.helpers.generator.logger.error",
+        lambda msg, *args: errors.append(msg % args if args else msg),
+    )
+
+    gen = EcoTaxaGenerator(
+        images_paths=[str(missing_img), str(bad_img)],
+        input_shape=(224, 224, 3),
+        batch_size=2,
+    )
+    gen[0]
+
+    assert any("IMAGE NOT FOUND:" in err and str(missing_img) in err for err in errors)
+    assert any(
+        "IMAGE COULD NOT BE READ:" in err and str(bad_img) in err for err in errors
+    )
