@@ -606,3 +606,105 @@ def test_run_in_background_handles_job_killed_cleanly(monkeypatch):
 
     job.session.rollback.assert_called_once()
     get_for_update_mock.assert_not_called()
+
+
+def test_ensure_deep_features_logs_progress(monkeypatch):
+    from DB.Project import Project
+
+    logged = []
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.logger.info",
+        lambda msg, *args: logged.append(msg % args if args else msg),
+    )
+
+    job = GPUPredictForProject.__new__(GPUPredictForProject)
+    job.job_id = 42
+    job.DEEP_EXTRACT_CHUNK = 2
+    job.req = SimpleNamespace(source_project_ids=[2])
+    job.ro_session = MagicMock()
+    job.session = MagicMock()
+    job.vault = MagicMock()
+    job.models_dir = MagicMock()
+    job.config = MagicMock()
+    job.config.get_batch_size.return_value = 32
+    job.config.get_workers.return_value = 1
+
+    tgt_prj = Project(
+        projid=1,
+        title="Target",
+        instrument_id="Zooscan",
+        cnn_network_id="SCN_zooscan_group1",
+    )
+    src_prj = Project(projid=2, title="Source", instrument_id="Zooscan")
+    job.ro_session.query.return_value.filter.return_value.all.return_value = [src_prj]
+
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.DeepFeatures.find_missing",
+        MagicMock(
+            side_effect=[
+                {10: "a.png", 11: "b.png", 12: "c.png"},
+                {},
+            ]
+        ),
+    )
+    extractor_instance = MagicMock()
+    extractor_instance.run.return_value = MagicMock()
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.DeepFeaturesExtractor",
+        MagicMock(return_value=extractor_instance),
+    )
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.DeepFeatures.save",
+        MagicMock(side_effect=[2, 1]),
+    )
+
+    job.ensure_deep_features(tgt_prj)
+
+    assert "Ensuring deep features for project 1 (1/2)" in logged
+    assert "Extracting 3 missing CNN features for project 1" in logged
+    assert "Project 1: extracted 2/3 CNN features (66.7%)" in logged
+    assert "Project 1: extracted 3/3 CNN features (100.0%)" in logged
+    assert "OK, 3 CNN features computed and written for 1" in logged
+    assert "Ensuring deep features for project 2 (2/2)" in logged
+    assert "All CNN present for 2" in logged
+
+
+def test_classify_logs_progress(monkeypatch):
+    logged = []
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.logger.info",
+        lambda msg, *args: logged.append(msg % args if args else msg),
+    )
+
+    job = GPUPredictForProject.__new__(GPUPredictForProject)
+    job.job_id = 42
+    job.CHUNK_SIZE = 2
+    job.req = SimpleNamespace(use_scn=False, project_id=7)
+    job.ro_session = MagicMock()
+    job.session = MagicMock()
+    job.update_progress = MagicMock()
+
+    tgt_res = _FakeResult([(1, None, 1.0), (2, None, 2.0), (3, None, 3.0)])
+    classifier = MagicMock()
+    classifier.predict_all.side_effect = [
+        ([1, 1], [1.0, 1.0]),
+        ([1], [1.0]),
+    ]
+
+    target_obj_set = MagicMock()
+    target_obj_set.classify_auto_mult.side_effect = [(2, {}), (1, {})]
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.EnumeratedObjectSet",
+        MagicMock(return_value=target_obj_set),
+    )
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.ProjectBO.update_taxo_stats", MagicMock()
+    )
+
+    nb_changes = job.classify(MagicMock(), tgt_res, classifier, ["fre.area"], {})
+
+    assert nb_changes == 3
+    assert "Classifying 3 objects for project 7" in logged
+    assert "Project 7: classified 2/3 objects (66.7%)" in logged
+    assert "Project 7: classified 3/3 objects (100.0%)" in logged
+    assert "Classify done." in logged

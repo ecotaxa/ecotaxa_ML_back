@@ -283,6 +283,10 @@ In second step 'Choice of Learning Set categories and size', where the learning 
         Do the classification job itself, read lines from the DB, classify them and write-back the result.
         """
         total_rows = tgt_res.rowcount  # type: ignore # case1
+        if total_rows > 0:
+            logger.info(
+                "Classifying %d objects for project %d", total_rows, self.req.project_id
+            )
         done_count = 0
         nb_changes = 0
         while True:
@@ -326,11 +330,26 @@ In second step 'Choice of Learning Set categories and size', where the learning 
                     infos={"status": "error", "rowcount": nb_changes},
                 )
                 return None
+            done_count += len(obj_ids)
+            if total_rows > 0:
+                logger.info(
+                    "Project %d: classified %d/%d objects (%.1f%%)",
+                    self.req.project_id,
+                    done_count,
+                    total_rows,
+                    100.0 * done_count / total_rows,
+                )
+            else:
+                logger.info(
+                    "Project %d: classified %d objects",
+                    self.req.project_id,
+                    done_count,
+                )
             if len(obj_ids) < self.CHUNK_SIZE:
                 break
-            done_count += len(obj_ids)
-            progress = 25 + (75 * done_count / total_rows)
-            self.update_progress(progress, "Classified %d rows" % done_count)
+            if total_rows > 0:
+                progress = 25 + (75 * done_count / total_rows)
+                self.update_progress(progress, "Classified %d rows" % done_count)
         if nb_changes == 0:
             self.session.rollback()
             logger.info("Classify done with 0 changes, rolled back.")
@@ -360,8 +379,15 @@ In second step 'Choice of Learning Set categories and size', where the learning 
                 .all()
             )
             self.ro_session.rollback()
-        for a_project in [tgt_project] + src_projects:
+        projects = [tgt_project] + src_projects
+        for idx, a_project in enumerate(projects, start=1):
             self.exit_if_killed()
+            logger.info(
+                "Ensuring deep features for project %d (%d/%d)",
+                a_project.projid,
+                idx,
+                len(projects),
+            )
             diag = self._ensure_deep_features_for(a_project, model_name)
             logger.info(diag)
 
@@ -375,10 +401,13 @@ In second step 'Choice of Learning Set categories and size', where the learning 
         # Get data i.e objects ID and images from the project
         ids_and_images = DeepFeatures.find_missing(self.ro_session, project)
         self.ro_session.rollback()
-        if len(ids_and_images) == 0:
+        total = len(ids_and_images)
+        if total == 0:
             return "All CNN present for %d" % proj_id
+        logger.info("Extracting %d missing CNN features for project %d", total, proj_id)
         # Do reasonable chunks so we can see logs...
         nb_rows = 0
+        done = 0
         extractor = DeepFeaturesExtractor(
             self.vault,
             self.models_dir,
@@ -397,7 +426,15 @@ In second step 'Choice of Learning Set categories and size', where the learning 
             # Call feature extractor
             features = extractor.run(chunk, model_name)
             # Save CNN
-            with CodeTimer("Saving %d new CNN " % self.DEEP_EXTRACT_CHUNK, logger):
+            with CodeTimer("Saving %d new CNN " % len(chunk), logger):
                 nb_rows += DeepFeatures.save(self.session, features)
             self.session.commit()
+            done += len(chunk)
+            logger.info(
+                "Project %d: extracted %d/%d CNN features (%.1f%%)",
+                proj_id,
+                done,
+                total,
+                100.0 * done / total,
+            )
         return "OK, %d CNN features computed and written for %d" % (nb_rows, proj_id)

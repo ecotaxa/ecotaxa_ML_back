@@ -64,7 +64,7 @@ class DeepFeaturesExtractor(MachineLearningBase):
         df = pd.DataFrame(df_data, columns=["id", "img_path", "label"])
         df.set_index(["id"], inplace=True, verify_integrity=True)
 
-        logger.info("Extract features")
+        logger.info("Extract features for %d images", len(df))
 
         features_df = self.predict_dataframe(df, input_shape, crop, my_fe, pca)
 
