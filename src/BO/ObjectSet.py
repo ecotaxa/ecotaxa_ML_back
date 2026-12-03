@@ -1153,7 +1153,7 @@ class EnumeratedObjectSet(MappedTable):
             ]
         ).with_for_update(key_share=True)
         qry = qry.where(ObjectHeader.objid == any_(self.object_ids))
-        logger.info("Fetch with lock: %s", qry)
+        # logger.info("Fetch with lock: %s", qry)
         res: Result = self.session.execute(qry)
         prev = {rec["objid"]: rec for rec in res.fetchall()}
         return prev

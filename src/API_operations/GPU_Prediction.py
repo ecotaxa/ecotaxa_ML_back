@@ -68,15 +68,19 @@ class GPUPredictForProject(PredictForProject):
             self.report_no_features()
             return
 
-        if req.use_scn:
-            self.update_progress(5, "Ensuring deep learning features are present")
-            self.ensure_deep_features(tgt_prj)
-
-        if (
-            req.categories == [0]
+        scn_only_prediction = (
+            req.use_scn
+            and req.categories == [0]
             and (not self.filters or not any(self.filters.values()))
             and req.source_project_ids == [req.project_id]
-        ):  # Magic req sent by Web app
+        )  # Magic req sent by Web app
+
+        if req.use_scn:
+            self.update_progress(5, "Ensuring deep learning features are present")
+            deep_features_progress = (5, 100) if scn_only_prediction else (5, 10)
+            self.ensure_deep_features(tgt_prj, progress_range=deep_features_progress)
+
+        if scn_only_prediction:
             logger.info("CNN-generation only prediction, exiting")
             self.update_progress(100, "Deep learning features ensured")
             self.set_job_result(errors=[], infos={"rowcount": 0})
@@ -110,7 +114,12 @@ class GPUPredictForProject(PredictForProject):
             self.session, user.id, f"Prediction in {tgt_prj.projid}"
         )
         nb_rows = self.classify(
-            training, target_result, classifier, used_features, np_medians_per_feat
+            training,
+            target_result,
+            classifier,
+            used_features,
+            np_medians_per_feat,
+            progress_range=(25, 100),
         )
         if nb_rows is None:
             return
@@ -302,15 +311,17 @@ In second step 'Choice of Learning Set categories and size', where the learning 
         classifier: OurRandomForestClassifier,
         features: List[str],
         np_medians_per_feat: Dict[str, float],
+        progress_range: Tuple[int, int] = (25, 100),
     ) -> Optional[int]:
         """
         Do the classification job itself, read lines from the DB, classify them and write-back the result.
         """
+        # psycopg2 buffers SELECT results client-side, so rowcount is exact here.
         total_rows = tgt_res.rowcount  # type: ignore # case1
-        if total_rows > 0:
-            logger.info(
-                "Classifying %d objects for project %d", total_rows, self.req.project_id
-            )
+        assert total_rows >= 0, "Target selection rowcount is not available"
+        logger.info(
+            "Classifying %d objects for project %d", total_rows, self.req.project_id
+        )
         done_count = 0
         nb_changes = 0
         while True:
@@ -329,8 +340,9 @@ In second step 'Choice of Learning Set categories and size', where the learning 
                     self.ro_session, obj_ids
                 )
                 np_chunk = np.concatenate([np_chunk, np_deep_features_chunk], axis=1)
-            logger.info("One chunk of %d", len(obj_ids))
+            logger.info("Predicting one chunk of %d objects", len(obj_ids))
             list_classif_ids, list_scores = classifier.predict_all(np_chunk)
+            logger.info("Predicted %d objects, writing classifications", len(obj_ids))
             target_obj_set = EnumeratedObjectSet(self.session, obj_ids)
             try:
                 nb_upd, all_changes = target_obj_set.classify_auto_mult(
@@ -355,25 +367,11 @@ In second step 'Choice of Learning Set categories and size', where the learning 
                 )
                 return None
             done_count += len(obj_ids)
-            if total_rows > 0:
-                logger.info(
-                    "Project %d: classified %d/%d objects (%.1f%%)",
-                    self.req.project_id,
-                    done_count,
-                    total_rows,
-                    100.0 * done_count / total_rows,
-                )
-            else:
-                logger.info(
-                    "Project %d: classified %d objects",
-                    self.req.project_id,
-                    done_count,
-                )
+            self._report_classification_progress(
+                done_count, total_rows, progress_range
+            )
             if len(obj_ids) < self.CHUNK_SIZE:
                 break
-            if total_rows > 0:
-                progress = 25 + (75 * done_count / total_rows)
-                self.update_progress(progress, "Classified %d rows" % done_count)
         if nb_changes == 0:
             self.session.rollback()
             logger.info("Classify done with 0 changes, rolled back.")
@@ -385,7 +383,31 @@ In second step 'Choice of Learning Set categories and size', where the learning 
         logger.info("Classify done.")
         return nb_changes
 
-    def ensure_deep_features(self, tgt_project: Project) -> None:
+    def _report_classification_progress(
+        self,
+        done_count: int,
+        total_rows: int,
+        progress_range: Tuple[int, int],
+    ) -> None:
+        """
+        Log and persist classification progress.
+        Called after every chunk, so that both the log file and the job row are
+        updated regularly. This is what makes a stalled job visible.
+        """
+        start_pct, end_pct = progress_range
+        ratio = done_count / total_rows
+        progress = start_pct + int((end_pct - start_pct) * ratio)
+        msg = "Classified %d/%d objects (%.1f%%)" % (
+            done_count,
+            total_rows,
+            100.0 * ratio,
+        )
+        logger.info(msg)
+        self.update_progress(progress, msg)
+
+    def ensure_deep_features(
+        self, tgt_project: Project, progress_range: Tuple[int, int] = (5, 10)
+    ) -> None:
         """
         Ensure that deep features are present for all involved projects.
         As of 01/10/2021: SCN_zoocam_group1
@@ -403,21 +425,34 @@ In second step 'Choice of Learning Set categories and size', where the learning 
                 .all()
             )
             self.ro_session.rollback()
-        projects = [tgt_project] + src_projects
+        projects = [tgt_project] + [
+            p for p in src_projects if p.projid != tgt_project.projid
+        ]
+        start_pct, end_pct = progress_range
+        num_projects = len(projects)
         for idx, a_project in enumerate(projects, start=1):
             self.exit_if_killed()
             logger.info(
                 "Ensuring deep features for project %d (%d/%d)",
                 a_project.projid,
                 idx,
-                len(projects),
+                num_projects,
             )
-            diag = self._ensure_deep_features_for(a_project, model_name)
+            proj_start = start_pct + (end_pct - start_pct) * (idx - 1) / num_projects
+            proj_end = start_pct + (end_pct - start_pct) * idx / num_projects
+            diag = self._ensure_deep_features_for(
+                a_project, model_name, progress_range=(proj_start, proj_end)
+            )
             logger.info(diag)
 
     DEEP_EXTRACT_CHUNK = 10000
 
-    def _ensure_deep_features_for(self, project: Project, model_name: str) -> str:
+    def _ensure_deep_features_for(
+        self,
+        project: Project,
+        model_name: str,
+        progress_range: Tuple[float, float] = (5, 10),
+    ) -> str:
         """
         Ensure that deep features are present for given project.
         """
@@ -448,17 +483,26 @@ In second step 'Choice of Learning Set categories and size', where the learning 
             for objid in chunk.keys():
                 del ids_and_images[objid]
             # Call feature extractor
+            logger.info(
+                "Extracting CNN features for %d objects (%d/%d done)",
+                len(chunk),
+                done,
+                total,
+            )
             features = extractor.run(chunk, model_name)
             # Save CNN
             with CodeTimer("Saving %d new CNN " % len(chunk), logger):
                 nb_rows += DeepFeatures.save(self.session, features)
             self.session.commit()
             done += len(chunk)
-            logger.info(
-                "Project %d: extracted %d/%d CNN features (%.1f%%)",
+            start_pct, end_pct = progress_range
+            progress = int(start_pct + (end_pct - start_pct) * done / total)
+            msg = "Project %d: done %d/%d CNN features (%.1f%%)" % (
                 proj_id,
                 done,
                 total,
                 100.0 * done / total,
             )
+            logger.info(msg)
+            self.update_progress(progress, msg)
         return "OK, %d CNN features computed and written for %d" % (nb_rows, proj_id)

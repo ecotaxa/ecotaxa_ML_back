@@ -84,6 +84,7 @@ def test_gpu_prediction_uses_config_batch_size_and_workers(monkeypatch, tmp_path
     job.models_dir = MagicMock()
     job.ro_session = MagicMock()
     job.session = MagicMock()
+    job.update_progress = MagicMock()
 
     clf = job.build_classifier(np.array([[1.0, 2.0], [3.0, 4.0]]), [10, 20])
     assert clf.cls.n_jobs == 3

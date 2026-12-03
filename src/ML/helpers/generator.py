@@ -9,7 +9,6 @@
 
 # import lycon  # image loading, manipulation
 import os
-import sys
 
 import cv2 as cv
 import numpy as np
@@ -182,7 +181,7 @@ class EcoTaxaGenerator(utils.Sequence):
             new_h = h - b
             new_w = w - r
             if new_h <= 0 or new_w <= 0:
-                print(sys.stderr, "Crop would make impossible image for ", its_path)
+                logger.warning("Crop would make impossible image for %s", its_path)
             else:
                 img = img[t:new_h, l:new_w, :]
             # TODO crop to object, automatically
@@ -193,7 +192,7 @@ class EcoTaxaGenerator(utils.Sequence):
             dim_max = max(h, w)
 
             # upscale small images or downscale large ones
-            if (self.upscale) or (dim_max > input_size):
+            if self.upscale or (dim_max > input_size):
                 # resize image so that largest dim is now equal to input_size
                 # img = lycon.resize(
                 #     img,

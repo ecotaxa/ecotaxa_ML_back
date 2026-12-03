@@ -200,7 +200,7 @@ def test_ensure_deep_features_passes_project_orm_objects(monkeypatch):
 
     called_with = []
 
-    def fake_ensure_for(project, model_name):
+    def fake_ensure_for(project, model_name, progress_range=(5, 10)):
         called_with.append((project, model_name))
         return f"OK for {project.projid}"
 
@@ -348,7 +348,7 @@ def test_do_prediction_with_zero_user_features_and_scn_succeeds(monkeypatch):
 
     job.do_prediction()
 
-    ensure_deep_mock.assert_called_once_with(tgt_prj)
+    ensure_deep_mock.assert_called_once_with(tgt_prj, progress_range=(5, 10))
     build_cls_mock.assert_called_once()
     job.set_job_result.assert_called_once_with(errors=[], infos={"rowcount": 4})
 
@@ -525,6 +525,7 @@ def test_ensure_deep_features_for_exits_when_killed_between_chunks(monkeypatch):
     job.DEEP_EXTRACT_CHUNK = 2
     job.ro_session = MagicMock()
     job.session = MagicMock()
+    job.update_progress = MagicMock()
     job.vault = MagicMock()
     job.models_dir = MagicMock()
     job.config = MagicMock()
@@ -623,6 +624,7 @@ def test_ensure_deep_features_logs_progress(monkeypatch):
     job.req = SimpleNamespace(source_project_ids=[2])
     job.ro_session = MagicMock()
     job.session = MagicMock()
+    job.update_progress = MagicMock()
     job.vault = MagicMock()
     job.models_dir = MagicMock()
     job.config = MagicMock()
@@ -662,11 +664,18 @@ def test_ensure_deep_features_logs_progress(monkeypatch):
 
     assert "Ensuring deep features for project 1 (1/2)" in logged
     assert "Extracting 3 missing CNN features for project 1" in logged
-    assert "Project 1: extracted 2/3 CNN features (66.7%)" in logged
-    assert "Project 1: extracted 3/3 CNN features (100.0%)" in logged
+    assert "Project 1: done 2/3 CNN features (66.7%)" in logged
+    assert "Project 1: done 3/3 CNN features (100.0%)" in logged
     assert "OK, 3 CNN features computed and written for 1" in logged
     assert "Ensuring deep features for project 2 (2/2)" in logged
     assert "All CNN present for 2" in logged
+    job.update_progress.assert_any_call(
+        6, "Project 1: done 2/3 CNN features (66.7%)"
+    )
+    job.update_progress.assert_any_call(
+        7, "Project 1: done 3/3 CNN features (100.0%)"
+    )
+    assert job.update_progress.call_count == 2
 
 
 def test_classify_logs_progress(monkeypatch):
@@ -705,8 +714,8 @@ def test_classify_logs_progress(monkeypatch):
 
     assert nb_changes == 3
     assert "Classifying 3 objects for project 7" in logged
-    assert "Project 7: classified 2/3 objects (66.7%)" in logged
-    assert "Project 7: classified 3/3 objects (100.0%)" in logged
+    assert "Classified 2/3 objects (66.7%)" in logged
+    assert "Classified 3/3 objects (100.0%)" in logged
     assert "Classify done." in logged
 
 
@@ -828,7 +837,7 @@ def test_do_prediction_cnn_only_exits_before_classification(monkeypatch, filters
 
     job.do_prediction()
 
-    ensure_deep_mock.assert_called_once_with(tgt_prj)
+    ensure_deep_mock.assert_called_once_with(tgt_prj, progress_range=(5, 100))
     build_ls_mock.assert_not_called()
     build_cls_mock.assert_not_called()
     classify_mock.assert_not_called()
@@ -881,8 +890,102 @@ def test_do_prediction_non_cnn_only_proceeds_to_classification(
 
     job.do_prediction()
 
-    ensure_deep_mock.assert_called_once_with(tgt_prj)
+    ensure_deep_mock.assert_called_once_with(tgt_prj, progress_range=(5, 10))
     build_ls_mock.assert_called_once_with(req)
     build_cls_mock.assert_called_once()
     classify_mock.assert_called_once()
     job.set_job_result.assert_called_once_with(errors=[], infos={"rowcount": 2})
+
+
+def test_ensure_deep_features_custom_progress_range(monkeypatch):
+    from DB.Project import Project
+
+    job = GPUPredictForProject.__new__(GPUPredictForProject)
+    job.job_id = 42
+    job.DEEP_EXTRACT_CHUNK = 2
+    job.req = SimpleNamespace(source_project_ids=[])
+    job.ro_session = MagicMock()
+    job.session = MagicMock()
+    job.update_progress = MagicMock()
+    job.vault = MagicMock()
+    job.models_dir = MagicMock()
+    job.config = MagicMock()
+    job.config.get_batch_size.return_value = 32
+    job.config.get_workers.return_value = 1
+
+    tgt_prj = Project(
+        projid=1,
+        title="Target",
+        instrument_id="Zooscan",
+        cnn_network_id="SCN_zooscan_group1",
+    )
+
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.DeepFeatures.find_missing",
+        MagicMock(return_value={10: "a.png", 11: "b.png", 12: "c.png"}),
+    )
+    extractor_instance = MagicMock()
+    extractor_instance.run.return_value = MagicMock()
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.DeepFeaturesExtractor",
+        MagicMock(return_value=extractor_instance),
+    )
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.DeepFeatures.save",
+        MagicMock(side_effect=[2, 1]),
+    )
+
+    job.ensure_deep_features(tgt_prj, progress_range=(5, 100))
+
+    job.update_progress.assert_any_call(
+        68, "Project 1: done 2/3 CNN features (66.7%)"
+    )
+    job.update_progress.assert_any_call(
+        100, "Project 1: done 3/3 CNN features (100.0%)"
+    )
+
+
+def test_classify_custom_progress_range(monkeypatch):
+    job = GPUPredictForProject.__new__(GPUPredictForProject)
+    job.job_id = 42
+    job.CHUNK_SIZE = 2
+    job.req = SimpleNamespace(use_scn=False, project_id=7)
+    job.ro_session = MagicMock()
+    job.session = MagicMock()
+    job.update_progress = MagicMock()
+
+    tgt_res = _FakeResult([(1, None, 1.0), (2, None, 2.0), (3, None, 3.0)])
+    classifier = MagicMock()
+    classifier.predict_all.side_effect = [
+        ([1, 1], [1.0, 1.0]),
+        ([1], [1.0]),
+    ]
+
+    target_obj_set = MagicMock()
+    target_obj_set.classify_auto_mult.side_effect = [(2, {}), (1, {})]
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.EnumeratedObjectSet",
+        MagicMock(return_value=target_obj_set),
+    )
+    monkeypatch.setattr(
+        "API_operations.GPU_Prediction.ProjectBO.update_taxo_stats", MagicMock()
+    )
+
+    nb_changes = job.classify(
+        MagicMock(),
+        tgt_res,
+        classifier,
+        ["fre.area"],
+        {},
+        progress_range=(50, 90),
+    )
+
+    assert nb_changes == 3
+    # Progress is reported for every chunk, including the final partial one.
+    job.update_progress.assert_any_call(
+        76, "Classified 2/3 objects (66.7%)"
+    )
+    job.update_progress.assert_any_call(
+        90, "Classified 3/3 objects (100.0%)"
+    )
+    assert job.update_progress.call_count == 2
