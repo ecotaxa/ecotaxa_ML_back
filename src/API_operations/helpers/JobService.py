@@ -47,6 +47,7 @@ class JobServiceBase(Service, LogEmitter, ABC):
         self.saved_state: Dict[str, Any] = {}
         # The last reply for interactive jobs
         self.last_reply: Dict[str, Any] = {}
+        self.final_state: Optional[DBJobStateEnum] = None
 
     @staticmethod
     def find_jobservice_class_by_type(
@@ -87,18 +88,27 @@ class JobServiceBase(Service, LogEmitter, ABC):
         try:
             self.do_background()
         except JobKilled:
+            self.final_state = DBJobStateEnum.Error
             self.session.rollback()
         except Exception as e:
-            # If the exception damaged the session, we might end up in:
-            # sqlalchemy.exc.InternalError: (psycopg2.errors.InFailedSqlTransaction)
-            self.session.rollback()
-            with JobBO.get_for_update(self.session, self.job_id) as job_bo:
-                job_bo.state = DBJobStateEnum.Error
-                job_bo.progress_msg = str(e)
-                job_bo.set_messages(format_exception(e))
+            self.final_state = DBJobStateEnum.Error
             with LogsSwitcher(self):
-                logger.error("Unexpected termination of #%d", job_bo.id)
+                logger.error("Unexpected termination of #%d", self.job_id)
                 logger.exception(e)
+                try:
+                    # If the exception damaged the session, we might end up in:
+                    # sqlalchemy.exc.InternalError: (psycopg2.errors.InFailedSqlTransaction)
+                    self.session.rollback()
+                    with JobBO.get_for_update(self.session, self.job_id) as job_bo:
+                        job_bo.state = DBJobStateEnum.Error
+                        job_bo.progress_msg = str(e)
+                        job_bo.set_messages(format_exception(e))
+                except Exception as db_exc:
+                    logger.error(
+                        "Failed to update job #%d status in DB after error", self.job_id
+                    )
+                    logger.exception(db_exc)
+                    raise
 
     @abc.abstractmethod
     def init_args(self, args: ArgsDict) -> ArgsDict:
@@ -205,6 +215,10 @@ class JobServiceBase(Service, LogEmitter, ABC):
         """
         Set job detailed result and final status, then does a DB commit on session.
         """
+        if len(errors) > 0:
+            self.final_state = DBJobStateEnum.Error
+        else:
+            self.final_state = DBJobStateEnum.Finished
         with JobBO.get_for_update(self.session, self.job_id) as job_bo:
             job_bo.set_result(infos)
             # Limit storage to 1000 first errors

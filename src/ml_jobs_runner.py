@@ -5,6 +5,7 @@
 # A job runner dedicated to (even if only sometimes) GPU-needing operations
 #
 import os
+import sys
 
 from BG_operations import JobScheduler
 from helpers.AppConfig import Config
@@ -16,16 +17,16 @@ import time
 
 from API_operations.GPU_Prediction import GPUPredictForProject
 from BG_operations.JobScheduler import JobScheduler as JobSchedulerClass
+from DB.Job import DBJobStateEnum
 from DB.helpers.Connection import Connection
 
 
-def main():
+def main() -> int:
     Config().validate()
     Connection.APP_NAME = "ecotaxa_gpu_back"
-    JobScheduler.JobRunner = JobScheduler.ThreadJobRunner
     JobSchedulerClass.INCLUDE = [GPUPredictForProject.JOB_TYPE]
     # As soon as something is running, exit and free all resources
-    # the 'exit' will wait for the thread, i.e. job, to finish.
+    # after waiting for the thread, i.e. job, to finish.
     while JobSchedulerClass.the_runner is None:
         with JobSchedulerClass() as sce:
             sce._run_one()
@@ -37,6 +38,13 @@ def main():
 
         time.sleep(10)
 
+    if JobSchedulerClass.the_runner is not None:
+        runner = JobSchedulerClass.the_runner
+        runner.join()
+        if runner.final_state != DBJobStateEnum.Finished:
+            return 1
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

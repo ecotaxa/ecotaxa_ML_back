@@ -989,3 +989,34 @@ def test_classify_custom_progress_range(monkeypatch):
         90, "Classified 3/3 objects (100.0%)"
     )
     assert job.update_progress.call_count == 2
+
+
+def test_run_in_background_logs_error_even_when_db_unavailable(tmp_path, monkeypatch):
+    from FS.TempDirForTasks import TempDirForTasks
+
+    job = GPUPredictForProject.__new__(GPUPredictForProject)
+    job.job_id = 42
+    job.temp_for_jobs = TempDirForTasks(str(tmp_path))
+    job.session = MagicMock()
+    job.do_background = MagicMock(
+        side_effect=OperationalError(
+            "SELECT 1", {}, Exception("remaining connection slots are reserved")
+        )
+    )
+    monkeypatch.setattr(
+        "API_operations.helpers.JobService.JobBO.get_for_update",
+        MagicMock(
+            side_effect=OperationalError(
+                "SELECT 1", {}, Exception("too many clients already")
+            )
+        ),
+    )
+
+    with pytest.raises(OperationalError):
+        job.run_in_background()
+
+    log_content = (tmp_path / "task000042" / "TaskLogBack.txt").read_text()
+    assert "Unexpected termination of #42" in log_content
+    assert "remaining connection slots are reserved" in log_content
+    assert "Failed to update job #42 status in DB after error" in log_content
+    assert "too many clients already" in log_content

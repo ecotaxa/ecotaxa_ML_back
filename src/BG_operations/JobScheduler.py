@@ -40,6 +40,7 @@ class BaseJobRunner:
             assert sce_class is not None, msg
         self.db_job = a_db_job
         self.sce_class = sce_class
+        self.final_state: Optional[DBJobStateEnum] = None
 
     def common_run(self, msg: str) -> None:
         """
@@ -50,11 +51,19 @@ class BaseJobRunner:
             with LogsSwitcher(sce):
                 logger.info("Running job %d in %s", self.db_job.id, msg)
         except Exception as te:
+            self.final_state = DBJobStateEnum.Error
             logger.error(f"Error instantiating job {self.db_job.id}: {te}")
             self.tech_error(self.db_job.id, te)
             return
-        with sce:
-            sce.run_in_background()
+        try:
+            with sce:
+                sce.run_in_background()
+        except Exception:
+            self.final_state = DBJobStateEnum.Error
+            raise
+        finally:
+            if self.final_state is None:
+                self.final_state = getattr(sce, "final_state", None)
 
     @staticmethod
     def tech_error(job_id: JobIDT, te: Any) -> None:
@@ -86,44 +95,44 @@ class ThreadJobRunner(Thread, BaseJobRunner):
         self.common_run(f"Thread {os.getpid()}/{threading.current_thread().ident}")
 
 
-class ProcessJobRunner(Process, BaseJobRunner):
-    """
-    Run background part of a job in a process.
-    """
+# class ProcessJobRunner(Process, BaseJobRunner):
+#     """
+#     Run background part of a job in a process.
+#     """
+#
+#     def __init__(self, a_db_job: JobBO):
+#         Process.__init__(self, name="Job #%d" % a_db_job.id)
+#         BaseJobRunner.__init__(self, a_db_job)
+#         self.daemon = False
+#
+#     def run(self) -> None:
+#         """
+#         Run the background part of the service.
+#         """
+#         # Detach from prent
+#         os.setsid()
+#         # Redirect all FDs
+#         null_fd = os.open(os.devnull, os.O_RDWR)
+#         os.dup2(null_fd, 0)
+#         os.dup2(null_fd, 1)
+#         os.dup2(null_fd, 2)
+#         os.close(null_fd)
+#         # Fork again
+#         pid = os.fork()
+#         if pid > 0:
+#             os._exit(0)
+#         else:
+#             # spawned process
+#             DynamicLogs.rewire_loggers_after_fork()
+#         # Launch the job
+#         self.common_run(f"PID {os.getpid()}")
 
-    def __init__(self, a_db_job: JobBO):
-        Process.__init__(self, name="Job #%d" % a_db_job.id)
-        BaseJobRunner.__init__(self, a_db_job)
-        self.daemon = False
 
-    def run(self) -> None:
-        """
-        Run the background part of the service.
-        """
-        # Detach from prent
-        os.setsid()
-        # Redirect all FDs
-        null_fd = os.open(os.devnull, os.O_RDWR)
-        os.dup2(null_fd, 0)
-        os.dup2(null_fd, 1)
-        os.dup2(null_fd, 2)
-        os.close(null_fd)
-        # Fork again
-        pid = os.fork()
-        if pid > 0:
-            os._exit(0)
-        else:
-            # spawned process
-            DynamicLogs.rewire_loggers_after_fork()
-        # Launch the job
-        self.common_run(f"PID {os.getpid()}")
-
-
-JobRunnerType = Union[Type[ThreadJobRunner], Type[ProcessJobRunner]]
-JobRunner: JobRunnerType = ProcessJobRunner
+JobRunnerType = Type[ThreadJobRunner]
+JobRunner: JobRunnerType = ThreadJobRunner
 # Force thread in debug
-if sys.gettrace() is not None:
-    JobRunner = ThreadJobRunner
+# if sys.gettrace() is not None:
+#     JobRunner = ThreadJobRunner
 
 
 class JobScheduler(Service):
@@ -136,9 +145,7 @@ class JobScheduler(Service):
     # Include only these job types
     INCLUDE: ClassVar[List[str]] = []
     # A single runner per web process
-    the_runner: Optional[Union[ThreadJobRunner, ProcessJobRunner]] = (
-        None  # Only written by JobTimer_s_
-    )
+    the_runner: Optional[ThreadJobRunner] = None  # Only written by JobTimer_s_
     the_timer: Optional[threading.Timer] = None
     # First creation by Main, replacements by JobTimer_s_
     do_run: Event = Event()  # R/W by Main & JobTimer
