@@ -12,11 +12,11 @@ import os
 
 import cv2 as cv
 import numpy as np
-from imgaug import augmenters as iaa  # image manipulation
 from sklearn.preprocessing import MultiLabelBinarizer  # one-hot encoder
 from tensorflow.keras import utils
 
 from helpers.DynamicLogs import get_logger
+from .augmenters import augmenter
 
 logger = get_logger(__name__)
 
@@ -121,32 +121,12 @@ class EcoTaxaGenerator(utils.Sequence):
 
         return pad_value
 
-    @staticmethod
-    def augmenter(images):
-        """
-        Define a data augmenter which does horizontal flip (50% chance),
-        vertical flip (50% chance), zoom and shear
-        """
-        seq = iaa.Sequential(
-            [
-                iaa.Fliplr(0.5),  # horizontally flip 50% of all images
-                iaa.Flipud(0.5),  # vertically flip 50% of all images
-                iaa.Affine(
-                    scale={"x": (0.8, 1.2), "y": (0.8, 1.2)},
-                    # scale images to 80-120% of their size, individually per axis
-                    # TODO what happens when images are zoomed and there is not enough padding?
-                    shear=(-15, 15),  # shear by -15 to +15 degrees
-                    mode="edge",  # pad images with border picels
-                ),
-            ],
-            random_order=True,  # apply these transformations in random order
-        )
-        return seq(images=images)
+
 
     @staticmethod
     def dbg_save(img, path):
         for_save = 255 * (img - img.min()) / (img.max() - img.min())
-        for_save = np.array(for_save, np.int)
+        for_save = np.array(for_save, np.int32)
         cv.imwrite(path, for_save)
 
     def __getitem__(self, index):
@@ -230,7 +210,7 @@ class EcoTaxaGenerator(utils.Sequence):
 
         # augment images
         if self.augment:
-            batch_prepared_images = self.augmenter(batch_prepared_images)
+            batch_prepared_images = augmenter(batch_prepared_images)
 
         # extract the labels corresponding to the selected indexes, when they are provided
         if self.labels is not None:

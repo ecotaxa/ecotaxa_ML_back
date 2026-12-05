@@ -109,6 +109,15 @@ class DeepFeaturesExtractor(MachineLearningBase):
         input_shape = tuple(x for x in input_shape if x is not None)
         with open(self.model_dir.reducer_pickle_path(model_name), "rb") as pca_file:
             pca = pickle.load(pca_file)
+        # Pickles created by old scikit-learn versions lack attributes which
+        # were added to PCA later. Fill in the constructor defaults so that
+        # current scikit-learn can use the unpickled estimator.
+        for attr, default in (
+            ("n_oversamples", 10),
+            ("power_iteration_normalizer", "auto"),
+        ):
+            if not hasattr(pca, attr):
+                setattr(pca, attr, default)
         return input_shape, my_fe, pca
 
     def test(self, csv_in: IO, model_name: str) -> StringIO: # pragma: no cover

@@ -1,4 +1,4 @@
-FROM ubuntu:18.04 AS builder
+FROM ubuntu:20.04 AS builder
 
 #
 # @see https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html#install-guide
@@ -9,25 +9,25 @@ RUN apt-get update
 
 # postgresql-client # for psycopg2
 RUN apt-get install \
-    python3.8 python3-venv python3.8-dev python3.8-venv \
-    postgresql-client-10 libpq-dev \
+    python3.14 python3-venv python3.14-dev python3.14-venv \
+    postgresql-client-13 libpq-dev \
     --no-install-recommends --yes
 
 # Get project description from host
 COPY pyproject.toml README.md ./
 
 # Create venv, mandatory as we switched away from the python bundled with the OS
-RUN python3.8 -m venv /venv
+RUN python3.14 -m venv /venv
 # Install wheel & upgrade pip which is pip-9.0.1 thus knows only manylinux1 repository
 RUN PATH=/venv/bin pip3 install --upgrade pip wheel setuptools
 COPY src ./src
-RUN PATH=/venv/bin:$PATH pip3 install --no-cache-dir --no-binary=imgaug .
+RUN PATH=/venv/bin:$PATH pip3 install --no-cache-dir .
 
 # Strip a bit...
 RUN find /venv -name "*.pyc" -delete && \
 rm -rf /venv/share/* && \
 find /venv -name tests -type d -exec rm -rf {} + && \
-find /venv/lib/python3.8/site-packages -name "*.exe" -delete
+find /venv/lib/python3.14/site-packages -name "*.exe" -delete
 
 # Get source
 WORKDIR /app/
@@ -45,13 +45,13 @@ RUN apt-key adv --fetch-keys https://developer.download.nvidia.com/compute/cuda/
 
 # Minimum install
 RUN apt-get update && \
-apt-get install python3.8 libpq5 --no-install-recommends --yes && \
+apt-get install python3.14 libpq5 --no-install-recommends --yes && \
 apt-get clean && \
 rm -rf /var/lib/apt/lists/* && \
 rm -rf /var/log/*
 
 # Copy distutils from builder, hidden dep of TF
-COPY --from=builder --chown=root:root /usr/lib/python3.8/distutils /usr/lib/python3.8/distutils
+COPY --from=builder --chown=root:root /usr/lib/python3.14/distutils /usr/lib/python3.14/distutils
 
 # Copy the venv from builder
 RUN mkdir -p /venv
