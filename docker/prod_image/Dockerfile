@@ -1,17 +1,18 @@
-FROM ubuntu:20.04 AS builder
+FROM ubuntu:24.04 AS builder
 
 #
 # @see https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html#install-guide
 #
 MAINTAINER grololo06 <grololo06@users.noreply.github.com>
 
-RUN apt-get update
-
-# postgresql-client # for psycopg2
-RUN apt-get install \
-    python3.14 python3-venv python3.14-dev python3.14-venv \
-    postgresql-client-13 libpq-dev \
-    --no-install-recommends --yes
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends software-properties-common ca-certificates gnupg && \
+    add-apt-repository -y ppa:deadsnakes/ppa && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends \
+      python3.14 python3.14-dev python3.14-venv \
+      postgresql-client libpq-dev && \
+    rm -rf /var/lib/apt/lists/*
 
 # Get project description from host
 COPY pyproject.toml README.md ./
@@ -38,17 +39,16 @@ COPY docker/prod_image/start.sh /app
 
 
 ##### Switch to target #####
-# Image is for drivers v470
-FROM nvidia/cuda:11.4.3-cudnn8-runtime-ubuntu18.04 AS target
-
-RUN apt-key adv --fetch-keys https://developer.download.nvidia.com/compute/cuda/repos/ubuntu1804/x86_64/3bf863cc.pub
+FROM ubuntu:24.04 AS target
 
 # Minimum install
 RUN apt-get update && \
-apt-get install python3.14 libpq5 --no-install-recommends --yes && \
-apt-get clean && \
-rm -rf /var/lib/apt/lists/* && \
-rm -rf /var/log/*
+    apt-get install -y --no-install-recommends software-properties-common ca-certificates gnupg && \
+    add-apt-repository -y ppa:deadsnakes/ppa && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends python3.14 libpq5 && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/* /var/log/*
 
 # Copy distutils from builder, hidden dep of TF
 COPY --from=builder --chown=root:root /usr/lib/python3.14/distutils /usr/lib/python3.14/distutils
@@ -71,6 +71,9 @@ RUN touch /config.ini
 
 # Add venv to path
 ENV PATH="/venv/bin:$PATH"
+
+# Stick to legacy Keras
+ENV TF_USE_LEGACY_KERAS=1
 
 # NO WEB
 # EXPOSE 8000
