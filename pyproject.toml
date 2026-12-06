@@ -24,8 +24,8 @@ dependencies = [
     # Image processing libs.
     # Machine learning with no GPU
     "scikit-learn==1.9.1",
-    # Machine learning with GPU. NOT automatically regression-tested so to upgrade with caution.
-    "tensorflow==2.22.0",
+    # Machine learning with GPU. Related libs are fetched as well.
+    "tensorflow[and-cuda]==2.22.0",
     # TensorFlow 2.16+ defaults to Keras 3, but the existing models/code use Keras 2.
     # TF_USE_LEGACY_KERAS=1 redirects tf.keras to this package.
     "tf-keras==2.22.0",

@@ -71,6 +71,8 @@ RUN touch /config.ini
 
 # Add venv to path
 ENV PATH="/venv/bin:$PATH"
+# And nvidia libs to LD path
+ENV LD_LIBRARY_PATH="/venv/lib/python3.14/site-packages/nvidia/cudnn/lib:/venv/lib/python3.14/site-packages/nvidia/cublas/lib:/venv/lib/python3.14/site-packages/nvidia/cuda_runtime/lib:/venv/lib/python3.14/site-packages/nvidia/cufft/lib:/venv/lib/python3.14/site-packages/nvidia/curand/lib:/venv/lib/python3.14/site-packages/nvidia/cusolver/lib:/venv/lib/python3.14/site-packages/nvidia/cusparse/lib:/venv/lib/python3.14/site-packages/nvidia/nccl/lib:/venv/lib/python3.14/site-packages/nvidia/nvjitlink/lib:/venv/lib/python3.14/site-packages/nvidia/cuda_nvrtc/lib"
 
 # Stick to legacy Keras
 ENV TF_USE_LEGACY_KERAS=1
