@@ -50,9 +50,6 @@ RUN apt-get update && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* /var/log/*
 
-# Copy distutils from builder, hidden dep of TF
-COPY --from=builder --chown=root:root /usr/lib/python3.14/distutils /usr/lib/python3.14/distutils
-
 # Copy the venv from builder
 RUN mkdir -p /venv
 COPY --from=builder --chown=root:root /venv /venv
