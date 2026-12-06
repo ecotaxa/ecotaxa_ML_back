@@ -189,11 +189,9 @@ class AliasedSelectClause(SelectClause):
 
     def __init__(self):
         SelectClause.__init__(self)
-        self.expressions: List[str]
-        self.aliases: List[str]
 
     def add_expr(
-        self, expr: str, alias: Optional[str]=None
+        self, expr: str, alias: Optional[str] = None
     ) -> "AliasedSelectClause":  # type: ignore[override]
         assert alias is not None, "Alias is mandatory for AliasedSelectClause"
         SelectClause.add_expr(self, expr, alias)
