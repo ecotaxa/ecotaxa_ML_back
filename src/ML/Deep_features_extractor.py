@@ -23,6 +23,7 @@ from FS.Vault import Vault
 from helpers.DynamicLogs import get_logger
 from .Base_ML import MachineLearningBase
 from .helpers import generator  # type: ignore # custom data generator
+
 # Import the library, only after having tweaked it
 from .helpers.tensorflow_cfg import configured_tf  # type: ignore
 
@@ -88,7 +89,10 @@ class DeepFeaturesExtractor(MachineLearningBase):
         )
         # extract features by going through the batches
         full_features = my_fe.predict(
-            batches, max_queue_size=max(10, self.workers * 2), workers=self.workers
+            batches,
+            max_queue_size=max(10, self.workers * 2),
+            workers=self.workers,
+            verbose=0,
         )
         # and reduce their dimension
         reduced_features = pca.transform(full_features)
@@ -120,7 +124,7 @@ class DeepFeaturesExtractor(MachineLearningBase):
                 setattr(pca, attr, default)
         return input_shape, my_fe, pca
 
-    def test(self, csv_in: IO, model_name: str) -> StringIO: # pragma: no cover
+    def test(self, csv_in: IO, model_name: str) -> StringIO:  # pragma: no cover
         """
         Try the model.
         """
