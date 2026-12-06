@@ -8,10 +8,11 @@
 #    This is heavily based on machine learning algorithms.
 #
 # from enum import Enum
-from typing import Any, List, Dict, ClassVar, Optional
+from typing import Any, List, Dict, ClassVar, Optional, Sequence, TypedDict, Tuple
 
 import numpy as np
 from sqlalchemy import text, and_  # , func
+from sqlalchemy.sql.dml import ReturningInsert
 
 # from API_models.prediction import PredictionReq
 # from API_operations.Prediction import PredictForProject
@@ -22,13 +23,16 @@ from DB.CNNFeatureVector import (
     N_DEEP_FEATURES,
 )
 from DB.Image import Image
+
 # from DB.Job import JobIDT, DBJobStateEnum
 from DB.Object import ObjectIDT, ObjectHeader
 from DB.Project import Project  # , ProjectIDT
+
 # from DB.Sample import Sample
 # from DB.User import UserIDT
 from DB.helpers import Session, Result
 from DB.helpers.Postgres import pg_insert, PgInsert
+
 # from helpers import DateTime
 from helpers.DynamicLogs import get_logger
 
@@ -46,6 +50,11 @@ logger = get_logger(__name__)
 # PREDICTION_REGEN_MSG = ", an empty Prediction now generates deep features"
 
 
+class CNNFeatureBulk(TypedDict):
+    objcnnid: ObjectIDT
+    features: List[float]
+
+
 class DeepFeatures(object):
     """
     ML predicting algorithm takes as input "features" which can be either input into EcoTaxa, and correspond
@@ -56,7 +65,7 @@ class DeepFeatures(object):
     These other features are stored in a dedicated DB table @see ObjectCNNFeatureVector.
     """
 
-    SAVE_EVERY: ClassVar = 500
+    SAVE_EVERY: ClassVar = 2000
 
     # Deletion belongs to Web app
     # @staticmethod
@@ -113,7 +122,9 @@ class DeepFeatures(object):
             # We don't need the whole list to check that some are missing
             sql += " LIMIT 10"
 
-        position = 1 if project.cnn_image_position is None else project.cnn_image_position
+        position = (
+            1 if project.cnn_image_position is None else project.cnn_image_position
+        )
         assert position >= 1, "cnn_image_position must be >= 1, got %d" % position
 
         res: Result = session.execute(text(sql), {"proj_id": project.projid})
@@ -132,10 +143,12 @@ class DeepFeatures(object):
         return ret
 
     @classmethod
-    def _insert_bulk(cls, session: Session, bulks: List[Dict[str, Any]]) -> int:
-        ins_qry: PgInsert = pg_insert(ObjectCNNFeatureVector.__table__).values(bulks)
-        ins_qry = ins_qry.on_conflict_do_nothing(index_elements=["objcnnid"]).returning(
-            ObjectCNNFeatureVector.objcnnid
+    def _insert_bulk(cls, session: Session, bulks: Sequence[CNNFeatureBulk]) -> int:
+        ins_qry: ReturningInsert[Tuple[int]] = (
+            pg_insert(ObjectCNNFeatureVector.__table__)
+            .values(bulks)
+            .on_conflict_do_nothing(index_elements=["objcnnid"])
+            .returning(ObjectCNNFeatureVector.objcnnid)
         )
         res: Result = session.execute(ins_qry)
         return len(res.all())
@@ -146,17 +159,26 @@ class DeepFeatures(object):
         Insert CNN features to DB, ignoring already-present objects.
         Features is an iterable dict-like, a pandas dataframe for the moment.
         """
-        seen_rows = 0
+        obj_ids = features.index.to_numpy()
+        values = features.to_numpy(dtype=np.float32)
+        if values.ndim != 2:
+            raise ValueError(
+                "CNN features must be a 2D array, got %d dimensions" % values.ndim
+            )
+        if values.shape[1] != N_DEEP_FEATURES:
+            raise ValueError(
+                "CNN features have %d columns but the database expects %d"
+                % (values.shape[1], N_DEEP_FEATURES)
+            )
         nb_rows = 0
-        bulks = []
-        for obj_id, row in features.iterrows():
-            bulks.append({"objcnnid": obj_id, "features": row.tolist()})
-            seen_rows += 1
-            if seen_rows % cls.SAVE_EVERY == 0:
+        for start in range(0, len(obj_ids), cls.SAVE_EVERY):
+            stop = start + cls.SAVE_EVERY
+            bulks: List[CNNFeatureBulk] = [
+                {"objcnnid": int(obj_id), "features": row.tolist()}
+                for obj_id, row in zip(obj_ids[start:stop], values[start:stop])
+            ]
+            if bulks:
                 nb_rows += cls._insert_bulk(session, bulks)
-                bulks = []
-        if bulks:
-            nb_rows += cls._insert_bulk(session, bulks)
         return nb_rows
 
     @classmethod

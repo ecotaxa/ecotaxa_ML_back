@@ -13,10 +13,12 @@
 
 import pickle
 from io import StringIO
-from typing import IO, Dict
+from typing import IO, Any, Dict, Optional, Tuple
 
+import numpy as np
 import pandas as pd  # type: ignore
 
+from DB.CNNFeatureVector import N_DEEP_FEATURES
 from DB.Object import ObjectIDT
 from FS.MachineLearningModels import SavedModels
 from FS.Vault import Vault
@@ -51,9 +53,11 @@ class DeepFeaturesExtractor(MachineLearningBase):
         super().__init__(vault, model_dir)
         self.batch_size = batch_size
         self.workers = workers
+        # Loading a model is expensive; keep it around when several chunks of
+        # the same project are processed by the same extractor instance.
+        self._loaded_model: Optional[Tuple[str, Tuple[Any, Any, Any]]] = None
 
     def run(self, ids_and_images: Dict[ObjectIDT, str], model_name: str):
-        logger.info("Load feature extractor and dimensionality reducer")
 
         input_shape, my_fe, pca = self.load_model(model_name)
         crop = self.read_crop(model_name)
@@ -66,6 +70,12 @@ class DeepFeaturesExtractor(MachineLearningBase):
         df.set_index(["id"], inplace=True, verify_integrity=True)
 
         logger.info("Extract features for %d images", len(df))
+
+        if len(df) == 0:
+            return pd.DataFrame(
+                np.empty((0, N_DEEP_FEATURES), dtype=np.float32),
+                index=df.index,
+            )
 
         features_df = self.predict_dataframe(df, input_shape, crop, my_fe, pca)
 
@@ -86,6 +96,9 @@ class DeepFeaturesExtractor(MachineLearningBase):
             augment=False,
             shuffle=False,
             crop=crop,
+            # A missing image would make the feature rows impossible to align
+            # with in_df.index, so stop with a clear error instead.
+            on_error="raise",
         )
         # extract features by going through the batches
         full_features = my_fe.predict(
@@ -94,8 +107,22 @@ class DeepFeaturesExtractor(MachineLearningBase):
             workers=self.workers,
             verbose=0,
         )
+        expected_n_features = getattr(pca, "n_features_in_", None)
+        if (
+            expected_n_features is not None
+            and full_features.shape[1] != expected_n_features
+        ):
+            raise ValueError(
+                "Feature extractor produced %d features but the PCA was fitted on %d"
+                % (full_features.shape[1], expected_n_features)
+            )
         # and reduce their dimension
-        reduced_features = pca.transform(full_features)
+        reduced_features = np.asarray(pca.transform(full_features), dtype=np.float32)
+        if reduced_features.shape[1] != N_DEEP_FEATURES:
+            raise ValueError(
+                "PCA produced %d features but the database expects %d"
+                % (reduced_features.shape[1], N_DEEP_FEATURES)
+            )
         # make a result dataframe
         reduced_features_df = pd.DataFrame(reduced_features, index=in_df.index)
         return reduced_features_df
@@ -103,7 +130,13 @@ class DeepFeaturesExtractor(MachineLearningBase):
     def load_model(self, model_name):
         """
         Load saved model and PCA params, for the given model.
+        The result is cached, so repeated calls for the same model (e.g. when
+        features are extracted chunk by chunk) do not reload it.
         """
+        if self._loaded_model is not None and self._loaded_model[0] == model_name:
+            return self._loaded_model[1]
+
+        logger.info("Load feature extractor and dimensionality reducer")
         my_fe = configured_tf.keras.models.load_model(
             self.model_dir.extractor_path(model_name)
         )
@@ -111,6 +144,11 @@ class DeepFeaturesExtractor(MachineLearningBase):
         input_shape = my_fe.layers[0].input_shape
         # remove the None element at the start (which is where the batch size goes)
         input_shape = tuple(x for x in input_shape if x is not None)
+        if len(input_shape) != 3:
+            raise ValueError(
+                "Model %r has an unexpected input shape %r (expected 3 dimensions)"
+                % (model_name, input_shape)
+            )
         with open(self.model_dir.reducer_pickle_path(model_name), "rb") as pca_file:
             pca = pickle.load(pca_file)
         # Pickles created by old scikit-learn versions lack attributes which
@@ -122,7 +160,15 @@ class DeepFeaturesExtractor(MachineLearningBase):
         ):
             if not hasattr(pca, attr):
                 setattr(pca, attr, default)
-        return input_shape, my_fe, pca
+        n_components = getattr(pca, "n_components_", None)
+        if n_components is not None and n_components != N_DEEP_FEATURES:
+            raise ValueError(
+                "Model %r reduces features to %d dimensions but the database expects %d"
+                % (model_name, n_components, N_DEEP_FEATURES)
+            )
+        loaded = (input_shape, my_fe, pca)
+        self._loaded_model = (model_name, loaded)
+        return loaded
 
     def test(self, csv_in: IO, model_name: str) -> StringIO:  # pragma: no cover
         """

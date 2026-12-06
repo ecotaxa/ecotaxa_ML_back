@@ -21,6 +21,10 @@ from .augmenters import augmenter
 logger = get_logger(__name__)
 
 
+class ImageReadError(RuntimeError):
+    """Raised when an image cannot be read and the generator is in strict mode."""
+
+
 class EcoTaxaGenerator(utils.Sequence):
     """
     Generates data batches
@@ -40,6 +44,10 @@ class EcoTaxaGenerator(utils.Sequence):
         upscale (bool) : whether to scale small images up to the input shape
             if False, small images are just padded
         crop (tuple, int) : number of pixels to crop from the top,right,bottom,left.
+        on_error (str) : what to do when an image cannot be read:
+            "raise" to fail fast, "skip" to log the error and omit the image.
+            Skipped images are removed from both the batch and its labels, so
+            the two always stay aligned.
 
     Returns:
         A batch of `batch_size` images (4D ndarray) and one-hot encoded labels (2D ndarray)
@@ -57,8 +65,11 @@ class EcoTaxaGenerator(utils.Sequence):
         augment=False,
         upscale=True,
         crop=(0, 0, 0, 0),
+        on_error="skip",
     ):
         """Initialization of settings"""
+        if on_error not in ("skip", "raise"):
+            raise ValueError("on_error must be 'skip' or 'raise', got %r" % on_error)
         # initialize constants
         self.images_paths = images_paths
         self.labels = labels
@@ -68,9 +79,10 @@ class EcoTaxaGenerator(utils.Sequence):
         self.augment = augment
         self.upscale = upscale
         self.crop = crop
+        self.on_error = on_error
 
         if labels is not None:
-            # initialise the one-hot encoder
+            # Initialize the one-hot encoder
             mlb = MultiLabelBinarizer(classes=classes)
             self.class_encoder = mlb
 
@@ -121,39 +133,53 @@ class EcoTaxaGenerator(utils.Sequence):
 
         return pad_value
 
-
-
     @staticmethod
     def dbg_save(img, path):
         for_save = 255 * (img - img.min()) / (img.max() - img.min())
         for_save = np.array(for_save, np.int32)
         cv.imwrite(path, for_save)
 
-    def __getitem__(self, index):
-        """Generate one batch of data"""
+    def _read_image(self, path):
+        """Read one image, applying the configured error policy."""
+        red = cv.imread(path)
+        if red is None:
+            if not os.path.exists(path):
+                msg = "IMAGE NOT FOUND: %s"
+            else:
+                msg = "IMAGE COULD NOT BE READ: %s"
+            logger.error(msg, path)
+            if self.on_error == "raise":
+                raise ImageReadError(msg % path)
+            return None
+        # TODO: No idea why the 255
+        return red / 255
 
+    def get_batch_with_indexes(self, index):
+        """
+        Generate one batch and return the indexes of the source items it contains.
+
+        When some images are skipped, the labels are selected using the same
+        indexes, so images and labels never get out of sync.
+
+        :return: (images, encoded_labels, valid_indexes)
+        """
         # pick indexes of images for this batch
         indexes = self.indexes[index * self.batch_size : (index + 1) * self.batch_size]
 
         # select and load images from this batch
         batch_paths = [self.images_paths[i] for i in indexes]
-        # batch_orig_images = [lycon.load(p) / 255 for p in batch_paths]
-        batch_orig_images = []
-        for p in batch_paths:
-            red = cv.imread(p)
-            if red is None:
-                if not os.path.exists(p):
-                    logger.error("IMAGE NOT FOUND: %s", p)
-                else:
-                    logger.error("IMAGE COULD NOT BE READ: %s", p)
-                continue
-            # TODO: No idea why the 255
-            batch_orig_images.append(red / 255)
+        loaded = []
+        for src_index, p in zip(indexes, batch_paths):
+            img = self._read_image(p)
+            if img is not None:
+                loaded.append((int(src_index), p, img))
+
+        valid_indexes = [src_index for src_index, _, _ in loaded]
 
         # resize images to the input dimension of the network
         batch_prepared_images = []
         input_size = self.input_shape[0]  # NB: assumes square input
-        for img, its_path in zip(batch_orig_images, batch_paths):
+        for _src_index, its_path, img in loaded:
             # self.dbg_save(img, "/tmp/out_raw.jpg")
             # crop a defined number of pixels from the sides
             t, r, b, l = self.crop
@@ -204,22 +230,39 @@ class EcoTaxaGenerator(utils.Sequence):
             # self.dbg_save(img_square, "/tmp/out_rsz.jpg")
 
         # convert to array of _float32_ images, for efficiency
-        batch_prepared_images = np.array(
-            [img for img in batch_prepared_images], dtype="float32"
-        )
-
-        # augment images
-        if self.augment:
-            batch_prepared_images = augmenter(batch_prepared_images)
-
-        # extract the labels corresponding to the selected indexes, when they are provided
-        if self.labels is not None:
-            batch_labels = [self.labels[i] for i in indexes]
-            batch_encoded_labels = self.class_encoder.fit_transform(
-                [[l] for l in batch_labels]
+        if batch_prepared_images:
+            batch_prepared_images = np.array(batch_prepared_images, dtype="float32")
+            # augment images
+            if self.augment:
+                batch_prepared_images = augmenter(batch_prepared_images)
+        else:
+            # Keep a valid (empty) batch shape for callers such as keras.Sequence
+            batch_prepared_images = np.empty(
+                (0,) + tuple(self.input_shape), dtype="float32"
             )
+
+        # extract the labels corresponding to the loaded indexes, when they are provided
+        if self.labels is not None:
+            batch_labels = [self.labels[i] for i in valid_indexes]
+            if batch_labels:
+                encoded = [[label] for label in batch_labels]
+                batch_encoded_labels = self.class_encoder.fit_transform(encoded)
+            else:
+                nb_classes = (
+                    len(self.class_encoder.classes)
+                    if self.class_encoder.classes is not None
+                    else 0
+                )
+                batch_encoded_labels = np.empty((0, nb_classes), dtype="int64")
         else:
             batch_encoded_labels = None
 
-        # return reshaped images and labels
+        # return reshaped images, labels and which source items are in the batch
+        return batch_prepared_images, batch_encoded_labels, valid_indexes
+
+    def __getitem__(self, index):
+        """Generate one batch of data, in the format expected by Keras."""
+        batch_prepared_images, batch_encoded_labels, _ = self.get_batch_with_indexes(
+            index
+        )
         return batch_prepared_images, batch_encoded_labels
