@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
-from psycopg2.errors import DeadlockDetected, UniqueViolation
+from psycopg.errors import DeadlockDetected, UniqueViolation
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from API_models.filters import ProjectFiltersDict

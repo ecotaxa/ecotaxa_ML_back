@@ -8,12 +8,66 @@
 
 import configparser
 import os
+import shutil
 import socket
+from enum import StrEnum
 from pathlib import Path
-from typing import Optional, KeysView, Tuple, overload, Literal, List
+from typing import (
+    Optional,
+    Tuple,
+    overload,
+    Literal,
+    List,
+    Union,
+)
 
 # Env. variable
 ENV_KEY = "APP_CONFIG"
+
+
+def validate_directory(
+    dir_path: Union[str, Path],
+    check_read: bool = True,
+    check_write: bool = True,
+) -> int:
+    """
+    Validate that a directory exists and has the requested permissions.
+    Returns the free space left on the device in bytes.
+    """
+    path = Path(dir_path)
+    assert path.is_dir(), f"Directory '{dir_path}' does not exist."
+    if check_read:
+        assert os.access(path, os.R_OK), f"Directory '{dir_path}' is not readable."
+    if check_write:
+        assert os.access(path, os.W_OK), f"Directory '{dir_path}' is not writable."
+    return shutil.disk_usage(path).free
+
+
+class ConfigKey(StrEnum):
+    """
+    Standard configuration keys.
+    """
+
+    # DB connectivity
+    DB_USER = "DB_USER"
+    DB_PASSWORD = "DB_PASSWORD"
+    DB_HOST = "DB_HOST"
+    DB_PORT = "DB_PORT"
+    DB_DATABASE = "DB_DATABASE"
+    RO_DB_USER = "RO_DB_USER"
+    RO_DB_PASSWORD = "RO_DB_PASSWORD"
+    RO_DB_HOST = "RO_DB_HOST"
+    RO_DB_PORT = "RO_DB_PORT"
+    RO_DB_DATABASE = "RO_DB_DATABASE"
+    # File & Directory paths
+    VAULT_DIR = "VAULT_DIR"
+    JOBS_DIR = "JOBS_DIR"
+    MODELSAREA = "MODELSAREA"
+    # ML worker settings
+    BATCH_SIZE = "BATCH_SIZE"
+    WORKERS = "WORKERS"
+    # Server & Logging
+    NO_TIME_LOG = "NO_TIME_LOG"
 
 
 class Config(object):
@@ -21,7 +75,18 @@ class Config(object):
     The application configuration
     """
 
-    def __init__(self):
+    _instance: Optional["Config"] = None
+
+    KNOWN_CONFIG_KEYS = list(ConfigKey)
+
+    def __new__(cls, *args, **kwargs) -> "Config":
+        if cls._instance is None:
+            instance = super(Config, cls).__new__(cls)
+            instance._init_config()
+            cls._instance = instance
+        return cls._instance
+
+    def _init_config(self) -> None:
         if ENV_KEY in os.environ:
             config_file = Path(os.environ[ENV_KEY])
         else:
@@ -36,6 +101,11 @@ class Config(object):
         else:
             # Empty config, all from env or defaults
             self.parser = {}  # type: ignore
+
+    @classmethod
+    def reset(cls) -> None:
+        """Reset the singleton instance (for testing or config reloading)."""
+        cls._instance = None
 
     @overload
     def _get(
@@ -59,21 +129,29 @@ class Config(object):
         return val
 
     def vault_dir(self) -> str:
-        return self._get("VAULT_DIR", mandatory=True)
+        return self._get(ConfigKey.VAULT_DIR, mandatory=True)
 
     def models_dir(self) -> str:
-        return self._get("MODELSAREA", mandatory=True)
+        return self._get(ConfigKey.MODELSAREA, mandatory=True)
 
     def jobs_dir(self) -> str:
-        return self._get("JOBS_DIR", mandatory=True)
+        return self._get(ConfigKey.JOBS_DIR, mandatory=True)
 
     def get_batch_size(self) -> int:
-        val = self._get("BATCH_SIZE")
+        val = self._get(ConfigKey.BATCH_SIZE)
         return int(val) if val else 16
 
     def get_workers(self) -> int:
-        val = self._get("WORKERS")
+        val = self._get(ConfigKey.WORKERS)
         return int(val) if val else 10
+
+    def get_no_time_log(self) -> bool:
+        return (self._get(ConfigKey.NO_TIME_LOG, "off") or "off").strip().lower() in (
+            "1",
+            "true",
+            "yes",
+            "on",
+        )
 
     # def common_folder(self) -> Optional[str]:
     #     return self._get("SERVERLOADAREA", mandatory=False)
@@ -85,17 +163,25 @@ class Config(object):
     #     return self._get("SECRET_KEY", mandatory=True)
 
     def get_db_address(self, read_only: bool = False) -> Tuple[str, int, str]:
-        prfx = "RO_" if read_only else ""
-        host = self._get(prfx + "DB_HOST", mandatory=True)
-        port_str = self._get(prfx + "DB_PORT")
+        host = self._get(
+            ConfigKey.RO_DB_HOST if read_only else ConfigKey.DB_HOST, mandatory=True
+        )
+        port_str = self._get(ConfigKey.RO_DB_PORT if read_only else ConfigKey.DB_PORT)
         port = int(port_str) if port_str else 5432
-        db_name = self._get(prfx + "DB_DATABASE", mandatory=True)
+        db_name = self._get(
+            ConfigKey.RO_DB_DATABASE if read_only else ConfigKey.DB_DATABASE,
+            mandatory=True,
+        )
         return host, port, db_name
 
     def get_db_credentials(self, read_only: bool = False) -> Tuple[str, str]:
-        prfx = "RO_" if read_only else ""
-        user = self._get(prfx + "DB_USER", mandatory=True)
-        password = self._get(prfx + "DB_PASSWORD", mandatory=True)
+        user = self._get(
+            ConfigKey.RO_DB_USER if read_only else ConfigKey.DB_USER, mandatory=True
+        )
+        password = self._get(
+            ConfigKey.RO_DB_PASSWORD if read_only else ConfigKey.DB_PASSWORD,
+            mandatory=True,
+        )
         return user, password
 
     # def get_thumbnails_limit(self) -> int:
@@ -214,31 +300,17 @@ class Config(object):
         """
         Read all configuration values to ensure they are present and valid.
         """
-        vault_dir = self.vault_dir()
-        jobs_dir = self.jobs_dir()
-        # common_folder = self.common_folder()
-        # export_folder = self.export_folder()
-        # users_files_dir = self.get_users_files_dir()
-        models_dir = self.models_dir()
-
-        for d in [
-            vault_dir,
-            models_dir,
-            jobs_dir,
-            # common_folder,
-            # export_folder,
-            # users_files_dir,
-        ]:
-            if d is None:
-                continue
-            path = Path(d)
-            assert path.is_dir(), f"Directory '{d}' does not exist."
-            # if d != common_folder:
-            if True:
-                assert os.access(path, os.R_OK), f"Directory '{d}' is not readable."
-            # if d != export_folder:
-            if d is jobs_dir:
-                assert os.access(path, os.W_OK), f"Directory '{d}' is not writable."
+        dirs_to_check: List[Tuple[Optional[str], bool, bool]] = [
+            (self.vault_dir(), True, False),
+            (self.jobs_dir(), True, True),
+            # (self.common_folder(), False, True),
+            # (self.export_folder(), True, False),
+            (self.models_dir(), True, False),
+            # (self.get_users_files_dir(), True, True),
+        ]
+        for d, check_read, check_write in dirs_to_check:
+            if d is not None:
+                validate_directory(d, check_read=check_read, check_write=check_write)
 
         db_address = self.get_db_address(read_only=False)
         ro_db_address = self.get_db_address(read_only=True)

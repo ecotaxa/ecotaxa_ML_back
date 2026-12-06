@@ -5,10 +5,19 @@ import numpy as np
 
 os.environ["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
 
+import pytest
+
 from API_operations.GPU_Prediction import GPUPredictForProject
 from ML.Deep_features_extractor import DeepFeaturesExtractor
 from ML.Random_forest_classifier import OurRandomForestClassifier
 from helpers.AppConfig import Config
+
+
+@pytest.fixture(autouse=True)
+def _reset_config_singleton():
+    Config.reset()
+    yield
+    Config.reset()
 
 
 def test_config_batch_size_and_workers_defaults(monkeypatch, tmp_path):

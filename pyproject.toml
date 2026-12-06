@@ -16,11 +16,11 @@ description = "EcoTaxa ML Backend"
 readme = "README.md"
 requires-python = "==3.14.*"
 dependencies = [
-    # Last 1.4.x release; still builds on Python 3.14 and keeps the legacy API
-    "SQLAlchemy==1.4.54",
-    "psycopg2-binary==2.9.13",
+    "SQLAlchemy==2.0.51",
+    "psycopg[binary]==3.3.4",
     # pgvector for similarity search and SQLA/PG column type wrapper
-    "pgvector==0.2.4",
+    "pgvector==0.4.2",
+    "orjson==3.11.9",
     # Image processing libs.
     # Machine learning with no GPU
     "scikit-learn==1.9.1",
@@ -50,6 +50,7 @@ dev = [
     "coverage==7.6.1",
     # code quality
     "mypy==2.4.1",
+    "types-orjson==3.6.2",
 ]
 
 [tool.setuptools]

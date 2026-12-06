@@ -7,7 +7,6 @@
 import os
 import sys
 
-from BG_operations import JobScheduler
 from helpers.AppConfig import Config
 
 # We set this one in env. and anyway TF is not working without it
@@ -16,7 +15,7 @@ os.environ["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
 import time
 
 from API_operations.GPU_Prediction import GPUPredictForProject
-from BG_operations.JobScheduler import JobScheduler as JobSchedulerClass
+from BG_operations.JobsManager import JobsManager
 from DB.Job import DBJobStateEnum
 from DB.helpers.Connection import Connection
 
@@ -24,23 +23,23 @@ from DB.helpers.Connection import Connection
 def main() -> int:
     Config().validate()
     Connection.APP_NAME = "ecotaxa_gpu_back"
-    JobSchedulerClass.INCLUDE = [GPUPredictForProject.JOB_TYPE]
+    JobsManager.INCLUDE = [GPUPredictForProject.JOB_TYPE]
     # As soon as something is running, exit and free all resources
     # after waiting for the thread, i.e. job, to finish.
-    while JobSchedulerClass.the_runner is None:
-        with JobSchedulerClass() as sce:
-            sce._run_one()
+    while not JobsManager.the_runners:
+        with JobsManager() as sce:
+            sce.run_one()
 
         if os.environ.get("ONE_SHOT"):
-            if JobSchedulerClass.the_runner is None:
+            if not JobsManager.the_runners:
                 print("WARNING: Nothing to do in one shot mode")
             break
 
         time.sleep(10)
 
-    if JobSchedulerClass.the_runner is not None:
-        runner = JobSchedulerClass.the_runner
-        runner.join()
+    if JobsManager.the_runners:
+        runner = JobsManager.the_runners[0]
+        JobsManager.wait_runners()
         if runner.final_state != DBJobStateEnum.Finished:
             return 1
     return 0

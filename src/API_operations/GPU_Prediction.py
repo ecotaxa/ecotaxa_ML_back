@@ -11,7 +11,7 @@ from collections import Counter
 from typing import Dict, List, Tuple, Any, Optional
 
 import numpy as np
-from psycopg2.errors import UniqueViolation, DeadlockDetected
+from psycopg.errors import UniqueViolation, DeadlockDetected
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from BO.Classification import ClassifIDListT
@@ -316,7 +316,7 @@ In second step 'Choice of Learning Set categories and size', where the learning 
         """
         Do the classification job itself, read lines from the DB, classify them and write-back the result.
         """
-        # psycopg2 buffers SELECT results client-side, so rowcount is exact here.
+        # psycopg buffers SELECT results client-side, so rowcount is exact here.
         total_rows = tgt_res.rowcount  # type: ignore # case1
         assert total_rows >= 0, "Target selection rowcount is not available"
         logger.info(

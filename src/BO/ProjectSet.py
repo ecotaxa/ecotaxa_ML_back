@@ -9,7 +9,7 @@
 import math
 from dataclasses import dataclass
 from itertools import islice
-from typing import Any, Dict, Final, Generator, List, Optional, Tuple
+from typing import List, Dict, Optional, Generator, Tuple, Final
 
 import numpy as np
 
@@ -17,7 +17,7 @@ from API_models.filters import ProjectFiltersDict
 from BO.Classification import ClassifIDListT, ClassifIDT
 from BO.Object import ObjectBO
 from BO.ObjectSet import DescribedObjectSet
-from DB.helpers import Result, Session
+from DB.helpers import Session, Result, SQL
 from DB.helpers.Direct import text
 from DB.helpers.ORM import any_
 from DB.helpers.SQL import SelectClause
@@ -131,8 +131,10 @@ class FeatureConsistentProjectSet(object):
         res: Result = self.session.execute(text(sql))
         vals = res.one()
         total = vals[0]  # first in result line is the count
-        counts = vals[1::2]  # then count() every second column
-        variances = vals[2::2]  # and variance() the other one
+        counts: List[int]
+        counts = vals[1::2]  # type: ignore # then count() is in every second column...
+        variances: List[Optional[float]]
+        variances = vals[2::2]  # type: ignore # ...and variance() the other one
         ret = ProjectSetColumnStats(
             self.prj_ids, total, self.column_names, counts, variances
         )
@@ -171,7 +173,11 @@ class FeatureConsistentProjectSet(object):
         sql = self.amend_sql(sql)
         # Format output
         logger.debug("read_all SQL: %s", sql)
-        res: Result = self.session.execute(text(sql))
+        res: Result = self.session.execute(
+            text(sql).execution_options(
+                stream_results=True, max_row_buffer=SQL.DB_CHUNK_SIZE
+            )
+        )
         return res
 
     def np_read_all(
@@ -180,10 +186,12 @@ class FeatureConsistentProjectSet(object):
         """
         Read the dataset as a numpy array. NULL and infinities become an np NaN.
         """
-        res = self.read_all()
         obj_ids: List[int] = []
         classif_ids: ClassifIDListT = []
-        np_table = self.np_read(res, 0, self.column_names, obj_ids, classif_ids, {})
+        with self.read_all() as res:
+            np_table = self.np_read(
+                res, 0, self.column_names, obj_ids, classif_ids, {}
+            )
         return np_table, obj_ids, classif_ids
 
     @staticmethod

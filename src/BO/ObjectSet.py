@@ -28,8 +28,7 @@ from typing import (
 )
 
 # A Postgresl insert generator, needed for the key conflict clause
-from sqlalchemy import bindparam
-from sqlalchemy.sql import Alias
+from sqlalchemy import bindparam, RowMapping
 
 from API_models.filters import ProjectFiltersDict
 from BO.Classification import (
@@ -77,11 +76,11 @@ from DB.Sample import Sample
 
 # from DB.Taxonomy import TaxoStatus
 from DB.Taxonomy import Taxonomy
-from DB.helpers import Result
+from DB.helpers import Result, SQL
 from DB.helpers.Core import select
 
 # from DB.helpers.Direct import func
-from DB.helpers.ORM import Row, Delete, Update, any_, and_, or_, case
+from DB.helpers.ORM import Delete, Update, any_, and_, or_, case
 from DB.helpers.Postgres import pg_insert, PgInsert
 from DB.helpers.SQL import (
     WhereClause,
@@ -135,13 +134,17 @@ class BaseDescribedObjectSet(object):
         select_clause: SelectClause,
         order_clause: Optional[OrderClause] = None,
         all_images: bool = False,
+        img_order: int = 1,
     ) -> Tuple[FromClause, WhereClause, SQLParamDict]:
         """
         Construct SQL parts for getting per-object information.
         :param order_clause: The required order by clause, possibly containing a resultset window.
         :param select_clause: Used for hinting the builder that some specific table will be needed in join.
                 Major tables obj_head, samples, and acquisitions are always joined.
-        :param all_images: If not set (default), only return the lowest rank, i.e. visible, image
+        :param all_images: If not set (default), only return the lowest rank, i.e. visible, image.
+                If set, all images are returned and img_order is ignored.
+        :param img_order: When all_images is not set, the 1-based rank of the image to return,
+                ordered by increasing imgrank. Defaults to 1, i.e. the visible image.
         :return:
         """
         if order_clause is None:
@@ -244,7 +247,14 @@ class BaseDescribedObjectSet(object):
             if all_images:
                 selected_tables += f"{Image.__tablename__} img ON img.objid = obh.objid"
             else:
-                selected_tables += f"(select * from {Image.__tablename__} img2 where img2.objid = obh.objid order by imgrank limit 1) img ON true"
+                # imgrank values are not guaranteed to be contiguous, so img_order is
+                # a 1-based position in the list of images ordered by increasing imgrank.
+                rank_offset = max(int(img_order) - 1, 0)
+                selected_tables += (
+                    f"(select * from {Image.__tablename__} img2 "
+                    f"where img2.objid = obh.objid order by imgrank "
+                    f"limit 1 offset {rank_offset}) img ON true"
+                )
                 selected_tables.set_lateral(f"(select * from {Image.__tablename__}")
         if "usr" in referenced_table_aliases:
             selected_tables += f"{User.__tablename__} usr ON usr.id = obh.classif_who"
@@ -532,6 +542,8 @@ class EnumeratedObjectSet(MappedTable):
         qry = qry.join(Acquisition)
         qry = qry.join(ObjectHeader)
         qry = qry.filter(ObjectHeader.objid == any_(self.object_ids))
+        qry = qry.order_by(Project.projid)
+        qry = qry.yield_per(SQL.DB_CHUNK_SIZE * 40)  # 1 column
         with CodeTimer("Prjs for %d objs: " % len(self.object_ids), logger):
             return [an_id for an_id, in qry]
 
@@ -683,14 +695,12 @@ class EnumeratedObjectSet(MappedTable):
         ]
         # What we want to historize, as a subquery - The current state
         sel_subqry = select(
-            [
-                oh.objid,
-                oh.classif_qual,
-                oh.classif_id,
-                oh.classif_date,
-                oh.classif_who,  # Is NULL when 'P' or initial
-                oh.classif_score,  # Is NULL when not 'P'
-            ]
+            oh.objid,
+            oh.classif_qual,
+            oh.classif_id,
+            oh.classif_date,
+            oh.classif_who,  # Is NULL when 'P' or initial
+            oh.classif_score,  # Is NULL when not 'P'
         )
         if only_qual is not None:
             # Pick only the required states # TODO: Unused, to keep?
@@ -707,7 +717,9 @@ class EnumeratedObjectSet(MappedTable):
         # TODO: Below not clear nor clean
         ins_qry = ins_qry.on_conflict_do_nothing(constraint="objectsclassifhisto_pkey")
         # logger.info("Histo query: %s", ins_qry.compile())
-        nb_obj_histos = self.session.execute(ins_qry).rowcount  # type: ignore  # case1
+        ins_qry_cnt = ins_qry.returning(och.objid)
+        result = self.session.execute(ins_qry_cnt)
+        nb_obj_histos = len(result.fetchall())
         logger.info(
             " %d out of %d rows copied to log", nb_obj_histos, len(self.object_ids)
         )
@@ -1138,24 +1150,23 @@ class EnumeratedObjectSet(MappedTable):
         # Return statuses
         return nb_updated, all_changes
 
-    def _fetch_classifs_and_lock(self) -> Dict[ObjectIDT, Row]:
+    def _fetch_classifs_and_lock(self) -> dict[ObjectIDT, RowMapping]:
         """
         Fetch, and DB lock, self's objects
         """
         qry = select(
-            [
-                ObjectHeader.objid,
-                ObjectHeader.classif_qual,
-                ObjectHeader.classif_id,
-                ObjectHeader.classif_who,
-                ObjectHeader.classif_date,
-                ObjectHeader.classif_score,
-            ]
+            ObjectHeader.objid,
+            ObjectHeader.classif_qual,
+            ObjectHeader.classif_id,
+            ObjectHeader.classif_who,
+            ObjectHeader.classif_date,
+            ObjectHeader.classif_score,
         ).with_for_update(key_share=True)
         qry = qry.where(ObjectHeader.objid == any_(self.object_ids))
+        qry = qry.execution_options(yield_per=SQL.DB_CHUNK_SIZE * 5)  # 6 columns
         # logger.info("Fetch with lock: %s", qry)
         res: Result = self.session.execute(qry)
-        prev = {rec["objid"]: rec for rec in res.fetchall()}
+        prev = {rec["objid"]: rec for rec in res.mappings()}
         return prev
 
 
@@ -1445,19 +1456,19 @@ class ObjectSetFilter(object):
         if self.invert_time:
             if self.from_time and self.to_time:
                 prfx_where_clause("obh").chain(
-                    "(obh.objtime <= time :fromtime OR obh.objtime >= time :totime)"
+                    "(obh.objtime <= (:fromtime)::time OR obh.objtime >= (:totime)::time)"
                 ).add_param("fromtime", self.from_time).add_param(
                     "totime", self.to_time
                 )
         else:
             if self.from_time:
                 prfx_where_clause("obh").chain(
-                    "obh.objtime >= time :fromtime"
+                    "obh.objtime >= (:fromtime)::time"
                 ).add_param("fromtime", self.from_time)
             if self.to_time:
-                prfx_where_clause("obh").chain("obh.objtime <= time :totime").add_param(
-                    "totime", self.to_time
-                )
+                prfx_where_clause("obh").chain(
+                    "obh.objtime <= (:totime)::time"
+                ).add_param("totime", self.to_time)
 
         if self.validated_from:
             prfx_where_clause("obh").chain(  # TODO: not 100% accurate
