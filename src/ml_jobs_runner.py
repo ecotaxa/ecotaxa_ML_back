@@ -9,9 +9,6 @@ import sys
 
 from helpers.AppConfig import Config
 
-# We set this one in env. and anyway TF is not working without it
-os.environ["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
-
 import time
 
 from API_operations.GPU_Prediction import GPUPredictForProject

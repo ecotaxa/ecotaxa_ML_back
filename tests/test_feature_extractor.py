@@ -61,10 +61,12 @@ def test_deep_features_extractor(saved_models, deep_extractor, test_images):
     res = deep_extractor.run(test_images, THE_MODEL)
     # res.to_csv(os.path.join(TEST_DIR, "ref_deep_features.csv"))
     # Compare with expected
-    expected = pd.read_csv(os.path.join(HERE, "data/ref_deep_features.csv"), index_col="id")
+    expected = pd.read_csv(
+        os.path.join(HERE, "data/ref_deep_features.csv"), index_col="id"
+    )
     # Columns in CSV are strings "0", "1", etc.
     res.columns = res.columns.astype(str)
-    tolerance = 0.05 if sys.version_info[:2] == (3, 12) else 0.001
+    tolerance = 0.001
     pd.testing.assert_frame_equal(res, expected, atol=tolerance, check_dtype=False)
 
 
@@ -159,7 +161,9 @@ def test_model_loading_is_cached(saved_models, deep_extractor):
     assert first[2] is second[2]
 
 
-def test_model_cache_replaces_on_different_model(saved_models, deep_extractor, monkeypatch):
+def test_model_cache_replaces_on_different_model(
+    saved_models, deep_extractor, monkeypatch
+):
     load_calls = []
     real_load = deep_extractor.model_dir.extractor_path
 

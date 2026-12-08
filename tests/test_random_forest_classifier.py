@@ -85,9 +85,7 @@ def test_exact_parity_with_reference():
         assert all(isinstance(cid, int) for cid in ids_row)
         assert all(isinstance(s, float) for s in scores_row)
         assert set(ids_row) == expected_classes
-        assert all(
-            scores_row[j] >= scores_row[j + 1] for j in range(n_classes - 1)
-        )
+        assert all(scores_row[j] >= scores_row[j + 1] for j in range(n_classes - 1))
         assert all(0.0 <= s <= 1.0 for s in scores_row)
         assert np.isclose(sum(scores_row), 1.0)
         assert scores_row[0] == pytest.approx(scores[i])
@@ -96,7 +94,7 @@ def test_exact_parity_with_reference():
 
     # Compare top-1 predictions against the reference across confidence thresholds:
     # borderline low-score predictions may differ across Python/scikit-learn versions,
-    # but high-confidence predictions should maintain >99% agreement.
+    # but higher-confidence predictions should maintain >99% agreement.
     scores_ref = ref["scores"]
     ids_ref = ref["classif_ids"]
 

@@ -63,7 +63,6 @@ jobs:
           TF_USE_LEGACY_KERAS: 1
           POSTGRES_HOST: postgres
           POSTGRES_PORT: 5432
-          PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION: python
 
       - name: Pytest coverage comment
         uses: MishaKav/pytest-coverage-comment@v1.7.2
