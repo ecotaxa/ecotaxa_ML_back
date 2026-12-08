@@ -37,20 +37,17 @@ jobs:
           --health-retries 5
 
     steps:
-      - name: Install Python 3.14 and PostgreSQL client
+      - name: Install Python 3.12 and PostgreSQL client
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends software-properties-common ca-certificates gnupg
-          add-apt-repository -y ppa:deadsnakes/ppa
-          apt-get update
           apt-get install -y --no-install-recommends \
-            python3.14 python3.14-dev python3.14-venv \
+            python3.12 python3.12-dev python3.12-venv \
             postgresql-client libpq-dev git
           rm -rf /var/lib/apt/lists/*
 
       - name: Create venv and install tox
         run: |
-          python3.14 -m venv /venv
+          python3.12 -m venv /venv
           /venv/bin/pip install --upgrade pip wheel setuptools "tox>=4"
 
       - uses: actions/checkout@v5

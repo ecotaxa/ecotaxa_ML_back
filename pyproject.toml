@@ -14,7 +14,7 @@ name = "ecotaxa_ML_back"
 version = "0.1.0"
 description = "EcoTaxa ML Backend"
 readme = "README.md"
-requires-python = "==3.14.*"
+requires-python = "==3.12.*"
 dependencies = [
     "SQLAlchemy==2.0.51",
     "psycopg[binary]==3.3.4",
@@ -25,17 +25,18 @@ dependencies = [
     # Machine learning with no GPU
     "scikit-learn==1.9.1",
     # Machine learning with GPU. Related libs are fetched as well.
-    "tensorflow[and-cuda]==2.22.0",
     # TensorFlow 2.16+ defaults to Keras 3, but the existing models/code use Keras 2.
     # TF_USE_LEGACY_KERAS=1 redirects tf.keras to this package.
-    "tf-keras==2.22.0",
+    # Last TF release with cuDNN 8.9 (supports Pascal sm_6.1 + Ampere sm_8.6)
+    "tensorflow[and-cuda]==2.16.2",
+    "tf-keras==2.16.0",
     "tensorflow-hub==0.16.1",
     # tensorflow-hub still imports pkg_resources, removed in setuptools 81+
     "setuptools<81",
     # Used same place as TF, CNN generation
-    "pandas==3.1.2",
+    "pandas==2.3.3",
     ##lycon==0.2.0 # Conflicts with the version required by TF
-    "opencv-python-headless==5.1.0.95",
+    "opencv-python-headless==4.11.0.86",
     # imgaug is no longer compatible with NumPy 2; augmentation is implemented in-house.
 ]
 
@@ -105,7 +106,7 @@ output = "coverage.xml"
 [tool.tox]
 legacy_tox_ini = """
 [tox]
-envlist = py314
+envlist = py312
 skipsdist = True
 
 [testenv]

@@ -4,7 +4,7 @@ This document provides instructions for setting up a development environment for
 
 ## Prerequisites
 
-- **Python 3.14**: The project is updated to use Python 3.14.
+- **Python 3.12**: The project is configured to use Python 3.12. We're pinned there because of Pascal (sm_6.1) GPU on production box
 - **PostgreSQL**: Installation of PostgreSQL binaries (version 10+). A running instance is not required for tests, as they can create a temporary database from scratch if `initdb` and `pg_ctl` are available.
 - **GPU (Optional but recommended)**: For running ML tasks efficiently. Requires NVIDIA drivers and a CUDA 12.x compatible toolkit with cuDNN 9 (see the TensorFlow tested build configurations for the exact minor versions).
 
@@ -18,8 +18,8 @@ cd ecotaxa_ML_back
 
 ### 2. Create a virtual environment
 ```bash
-python3.14 -m venv venv314
-source venv314/bin/activate
+python3.12 -m venv venv312
+source venv312/bin/activate
 ```
 
 ### 3. Install dependencies
