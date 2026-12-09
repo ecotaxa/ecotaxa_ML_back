@@ -55,7 +55,7 @@ def test_generate_reference_data():
     )
 
 
-def test_exact_parity_with_reference():
+def test_exact_parity_with_reference(capsys):
     """Verify exact numerical parity against Python 3.8 + scikit-learn 1.0 reference."""
     ref = np.load(REF_NPZ)
 
@@ -94,7 +94,7 @@ def test_exact_parity_with_reference():
 
     # Compare top-1 predictions against the reference across confidence thresholds:
     # borderline low-score predictions may differ across Python/scikit-learn versions,
-    # but high-confidence predictions should maintain >99% agreement.
+    # but higher-confidence predictions should maintain >99% agreement.
     scores_ref = ref["scores"]
     ids_ref = ref["classif_ids"]
 
