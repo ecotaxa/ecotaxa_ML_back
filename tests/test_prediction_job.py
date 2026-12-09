@@ -15,7 +15,6 @@ from BO.Job import JobBO
 from DB.Job import Job, DBJobStateEnum
 from helpers import DateTime
 
-os.environ["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
 from API_operations.GPU_Prediction import GPUPredictForProject
 
 
@@ -255,7 +254,9 @@ def _make_prediction_job(req: PredictionReq) -> GPUPredictForProject:
 
 
 def test_do_prediction_with_zero_features_and_no_scn_reports_error(monkeypatch):
-    req = PredictionReq(project_id=1, source_project_ids=[2], features=[], use_scn=False)
+    req = PredictionReq(
+        project_id=1, source_project_ids=[2], features=[], use_scn=False
+    )
     job = _make_prediction_job(req)
 
     user = SimpleNamespace(id=1)
@@ -388,9 +389,7 @@ def test_do_prediction_with_zero_target_objects_creates_training_after_progress_
     job.CHUNK_SIZE = 10
 
     events = []
-    job.update_progress.side_effect = lambda pct, msg: events.append(
-        ("progress", pct)
-    )
+    job.update_progress.side_effect = lambda pct, msg: events.append(("progress", pct))
     job.session.rollback.side_effect = lambda: events.append(("rollback",))
 
     def fake_create_one(*args, **kwargs):
@@ -669,12 +668,8 @@ def test_ensure_deep_features_logs_progress(monkeypatch):
     assert "OK, 3 CNN features computed and written for 1" in logged
     assert "Ensuring deep features for project 2 (2/2)" in logged
     assert "All CNN present for 2" in logged
-    job.update_progress.assert_any_call(
-        6, "Project 1: done 2/3 CNN features (66.7%)"
-    )
-    job.update_progress.assert_any_call(
-        7, "Project 1: done 3/3 CNN features (100.0%)"
-    )
+    job.update_progress.assert_any_call(6, "Project 1: done 2/3 CNN features (66.7%)")
+    job.update_progress.assert_any_call(7, "Project 1: done 3/3 CNN features (100.0%)")
     assert job.update_progress.call_count == 2
 
 
@@ -724,7 +719,9 @@ def test_np_read_empty_returns_2d_array():
 
     obj_ids = []
     classif_ids = []
-    arr_0 = FeatureConsistentProjectSet.np_read(iter([]), 0, [], obj_ids, classif_ids, {})
+    arr_0 = FeatureConsistentProjectSet.np_read(
+        iter([]), 0, [], obj_ids, classif_ids, {}
+    )
     assert arr_0.shape == (0, 0)
 
     arr_2 = FeatureConsistentProjectSet.np_read(
@@ -874,9 +871,7 @@ def test_do_prediction_non_cnn_only_proceeds_to_classification(
     )
     ensure_deep_mock = MagicMock()
     monkeypatch.setattr(job, "ensure_deep_features", ensure_deep_mock)
-    build_ls_mock = MagicMock(
-        return_value=(np.ones((5, 50)), [1, 2, 1, 2, 1], [], {})
-    )
+    build_ls_mock = MagicMock(return_value=(np.ones((5, 50)), [1, 2, 1, 2, 1], [], {}))
     monkeypatch.setattr(job, "build_learning_set", build_ls_mock)
     monkeypatch.setattr(
         "API_operations.GPU_Prediction.TrainingBO.create_one",
@@ -937,9 +932,7 @@ def test_ensure_deep_features_custom_progress_range(monkeypatch):
 
     job.ensure_deep_features(tgt_prj, progress_range=(5, 100))
 
-    job.update_progress.assert_any_call(
-        68, "Project 1: done 2/3 CNN features (66.7%)"
-    )
+    job.update_progress.assert_any_call(68, "Project 1: done 2/3 CNN features (66.7%)")
     job.update_progress.assert_any_call(
         100, "Project 1: done 3/3 CNN features (100.0%)"
     )
@@ -982,12 +975,8 @@ def test_classify_custom_progress_range(monkeypatch):
 
     assert nb_changes == 3
     # Progress is reported for every chunk, including the final partial one.
-    job.update_progress.assert_any_call(
-        76, "Classified 2/3 objects (66.7%)"
-    )
-    job.update_progress.assert_any_call(
-        90, "Classified 3/3 objects (100.0%)"
-    )
+    job.update_progress.assert_any_call(76, "Classified 2/3 objects (66.7%)")
+    job.update_progress.assert_any_call(90, "Classified 3/3 objects (100.0%)")
     assert job.update_progress.call_count == 2
 
 

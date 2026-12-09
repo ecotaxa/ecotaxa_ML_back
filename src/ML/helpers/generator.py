@@ -13,7 +13,6 @@ import os
 import cv2 as cv
 import numpy as np
 from sklearn.preprocessing import MultiLabelBinarizer  # one-hot encoder
-from tensorflow.keras import utils
 
 from helpers.DynamicLogs import get_logger
 from .augmenters import augmenter
@@ -25,7 +24,7 @@ class ImageReadError(RuntimeError):
     """Raised when an image cannot be read and the generator is in strict mode."""
 
 
-class EcoTaxaGenerator(utils.Sequence):
+class EcoTaxaGenerator(object):
     """
     Generates data batches
 

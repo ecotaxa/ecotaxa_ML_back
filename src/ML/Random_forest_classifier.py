@@ -9,6 +9,10 @@
 from typing import List, Tuple, Union
 
 import numpy as np  # type: ignore
+
+from sklearnex import patch_sklearn
+
+patch_sklearn()
 from sklearn.ensemble import RandomForestClassifier  # type: ignore
 
 from BO.Classification import ClassifIDListT

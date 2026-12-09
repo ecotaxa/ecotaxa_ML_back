@@ -2,9 +2,6 @@ import os
 from unittest.mock import MagicMock
 
 import numpy as np
-
-os.environ["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
-
 import pytest
 
 from API_operations.GPU_Prediction import GPUPredictForProject
@@ -63,11 +60,22 @@ def test_ml_classes_accept_batch_size_and_workers(monkeypatch):
     assert dfe_custom.workers == 5
 
     gen_mock = MagicMock()
+    gen_mock.return_value.__len__.return_value = 1
+    gen_mock.return_value.__getitem__.return_value = (
+        np.zeros((1, 224, 224, 3), dtype=np.float32),
+        None,
+    )
     monkeypatch.setattr(
         "ML.Deep_features_extractor.generator.EcoTaxaGenerator", gen_mock
     )
     fe_mock = MagicMock()
-    fe_mock.predict.return_value = np.zeros((1, 4))
+    fe_mock.get_inputs.return_value = [MagicMock(name="input")]
+    fe_mock.get_inputs.return_value[0].name = "input"
+    out_meta = MagicMock()
+    out_meta.name = "output"
+    out_meta.shape = [None, 4]
+    fe_mock.get_outputs.return_value = [out_meta]
+    fe_mock.run.return_value = [np.zeros((1, 4), dtype=np.float32)]
     pca_mock = MagicMock()
     pca_mock.n_features_in_ = 4
     pca_mock.transform.return_value = np.zeros((1, N_DEEP_FEATURES))
@@ -78,8 +86,7 @@ def test_ml_classes_accept_batch_size_and_workers(monkeypatch):
 
     gen_mock.assert_called_once()
     assert gen_mock.call_args.kwargs["batch_size"] == 32
-    fe_mock.predict.assert_called_once()
-    assert fe_mock.predict.call_args.kwargs["workers"] == 5
+    fe_mock.run.assert_called_once()
 
 
 def test_gpu_prediction_uses_config_batch_size_and_workers(monkeypatch, tmp_path):

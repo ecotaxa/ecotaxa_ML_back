@@ -16,8 +16,10 @@ class SavedModels(object):
 
     PRFX = "io_"
     DIM_REDUCER_FILE = "dim_reducer.pickle"
+    DIM_REDUCER_NPZ_FILE = "dim_reducer.npz"
     CROP_FILE = "crop.txt"
     FEATURE_EXTRACTOR_DIR = "feature_extractor"
+    FEATURE_EXTRACTOR_ONNX_FILE = "feature_extractor.onnx"
 
     def __init__(self, config: Any):
         base_path = config.models_dir()
@@ -33,11 +35,11 @@ class SavedModels(object):
             for a_dir in self.path.glob("*"):
                 if not a_dir.is_dir():
                     continue
-                if not (a_dir / self.DIM_REDUCER_FILE).is_file():
+                if not (a_dir / self.DIM_REDUCER_NPZ_FILE).is_file():
                     continue
                 if not (a_dir / self.CROP_FILE).is_file():
                     continue
-                if not (a_dir / self.FEATURE_EXTRACTOR_DIR).is_dir():
+                if not (a_dir / self.FEATURE_EXTRACTOR_ONNX_FILE).is_file():
                     continue
                 dir_name = a_dir.name
                 if not dir_name.startswith(self.PRFX):
@@ -77,10 +79,20 @@ class SavedModels(object):
         model_name = self._prefix(model_name)
         return self.path / model_name / self.FEATURE_EXTRACTOR_DIR
 
+    def extractor_onnx_path(self, model_name: str) -> Path:
+        # Used during ONNX extraction
+        model_name = self._prefix(model_name)
+        return self.path / model_name / self.FEATURE_EXTRACTOR_ONNX_FILE
+
     def reducer_pickle_path(self, model_name: str) -> Path:
         # Used during both training and extraction
         model_name = self._prefix(model_name)
         return self.path / model_name / self.DIM_REDUCER_FILE
+
+    def reducer_npz_path(self, model_name: str) -> Path:
+        # Used during NumPy PCA extraction
+        model_name = self._prefix(model_name)
+        return self.path / model_name / self.DIM_REDUCER_NPZ_FILE
 
     def crop_values_path(self, model_name: str) -> Path:
         # Used during both training and extraction

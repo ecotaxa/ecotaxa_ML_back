@@ -11,10 +11,12 @@
 # 50 CNN features are extracted from the images and stored into obj_cnn_features DB table.
 #
 
-import pickle
+import os
 from io import StringIO
 from typing import IO, Any, Dict, Optional, Tuple
 
+import numpy as np
+import onnxruntime as ort
 import numpy as np
 import pandas as pd  # type: ignore
 
@@ -25,9 +27,7 @@ from FS.Vault import Vault
 from helpers.DynamicLogs import get_logger
 from .Base_ML import MachineLearningBase
 from .helpers import generator  # type: ignore # custom data generator
-
-# Import the library, only after having tweaked it
-from .helpers.tensorflow_cfg import configured_tf  # type: ignore
+from .np_pca import NumpyPCA
 
 logger = get_logger(__name__)
 
@@ -101,12 +101,18 @@ class DeepFeaturesExtractor(MachineLearningBase):
             on_error="raise",
         )
         # extract features by going through the batches
-        full_features = my_fe.predict(
-            batches,
-            max_queue_size=max(10, self.workers * 2),
-            workers=self.workers,
-            verbose=0,
-        )
+        input_name = my_fe.get_inputs()[0].name
+        output_meta = my_fe.get_outputs()[0]
+        output_name = output_meta.name
+        batch_outputs = []
+        for i in range(len(batches)):
+            batch_images, _ = batches[i]
+            (batch_features,) = my_fe.run([output_name], {input_name: batch_images})
+            batch_outputs.append(batch_features)
+        if batch_outputs:
+            full_features = np.concatenate(batch_outputs, axis=0)
+        else:
+            full_features = np.empty((0, int(output_meta.shape[-1])), dtype=np.float32)
         expected_n_features = getattr(pca, "n_features_in_", None)
         if (
             expected_n_features is not None
@@ -129,7 +135,7 @@ class DeepFeaturesExtractor(MachineLearningBase):
 
     def load_model(self, model_name):
         """
-        Load saved model and PCA params, for the given model.
+        Load saved ONNX model and NumpyPCA params, for the given model.
         The result is cached, so repeated calls for the same model (e.g. when
         features are extracted chunk by chunk) do not reload it.
         """
@@ -137,35 +143,21 @@ class DeepFeaturesExtractor(MachineLearningBase):
             return self._loaded_model[1]
 
         logger.info("Load feature extractor and dimensionality reducer")
-        my_fe = configured_tf.keras.models.load_model(
-            self.model_dir.extractor_path(model_name)
+        sess_opts = ort.SessionOptions()
+        sess_opts.log_severity_level = 2
+        providers = (
+            ["CPUExecutionProvider"]
+            if os.environ.get("CUDA_VISIBLE_DEVICES") == ""
+            else ["CUDAExecutionProvider", "CPUExecutionProvider"]
         )
-        # get model input shape
-        input_shape = my_fe.layers[0].input_shape
-        # remove the None element at the start (which is where the batch size goes)
-        input_shape = tuple(x for x in input_shape if x is not None)
-        if len(input_shape) != 3:
-            raise ValueError(
-                "Model %r has an unexpected input shape %r (expected 3 dimensions)"
-                % (model_name, input_shape)
-            )
-        with open(self.model_dir.reducer_pickle_path(model_name), "rb") as pca_file:
-            pca = pickle.load(pca_file)
-        # Pickles created by old scikit-learn versions lack attributes which
-        # were added to PCA later. Fill in the constructor defaults so that
-        # current scikit-learn can use the unpickled estimator.
-        for attr, default in (
-            ("n_oversamples", 10),
-            ("power_iteration_normalizer", "auto"),
-        ):
-            if not hasattr(pca, attr):
-                setattr(pca, attr, default)
-        n_components = getattr(pca, "n_components_", None)
-        if n_components is not None and n_components != N_DEEP_FEATURES:
-            raise ValueError(
-                "Model %r reduces features to %d dimensions but the database expects %d"
-                % (model_name, n_components, N_DEEP_FEATURES)
-            )
+        my_fe = ort.InferenceSession(
+            str(self.model_dir.extractor_onnx_path(model_name)),
+            sess_options=sess_opts,
+            providers=providers,
+        )
+        # get model input shape, removing the batch dimension at index 0
+        input_shape = tuple(int(x) for x in my_fe.get_inputs()[0].shape[1:])
+        pca = NumpyPCA(self.model_dir.reducer_npz_path(model_name))
         loaded = (input_shape, my_fe, pca)
         self._loaded_model = (model_name, loaded)
         return loaded

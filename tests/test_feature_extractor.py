@@ -5,9 +5,6 @@ import pandas as pd
 
 from config_fixture import HERE
 
-# We set this one in env. and anyway TF is not working without it
-os.environ["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
-
 from unittest.mock import MagicMock
 from ML.Deep_features_extractor import DeepFeaturesExtractor
 from FS.Vault import Vault
@@ -165,17 +162,19 @@ def test_model_cache_replaces_on_different_model(
     saved_models, deep_extractor, monkeypatch
 ):
     load_calls = []
-    real_load = deep_extractor.model_dir.extractor_path
+    real_load = deep_extractor.model_dir.extractor_onnx_path
 
     def fake_extractor_path(name):
         load_calls.append(name)
         return real_load(THE_MODEL)
 
-    real_reducer_path = saved_models.reducer_pickle_path(THE_MODEL)
-    monkeypatch.setattr(deep_extractor.model_dir, "extractor_path", fake_extractor_path)
+    real_reducer_path = saved_models.reducer_npz_path(THE_MODEL)
+    monkeypatch.setattr(
+        deep_extractor.model_dir, "extractor_onnx_path", fake_extractor_path
+    )
     monkeypatch.setattr(
         deep_extractor.model_dir,
-        "reducer_pickle_path",
+        "reducer_npz_path",
         lambda name: real_reducer_path,
     )
 
