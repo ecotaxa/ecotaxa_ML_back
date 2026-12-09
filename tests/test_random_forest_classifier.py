@@ -98,7 +98,7 @@ def test_exact_parity_with_reference(capsys):
     scores_ref = ref["scores"]
     ids_ref = ref["classif_ids"]
 
-    for threshold in [0.20, 0.30, 0.50]:
+    for threshold in [0.20, 0.30, 0.50, 0.7]:
         mask = scores_ref >= threshold
         if np.any(mask):
             agreement = np.mean(np.array(classif_ids)[mask] == ids_ref[mask])
