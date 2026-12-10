@@ -109,3 +109,35 @@ def test_exact_parity_with_reference(capsys):
                 )
         else:
             assert False, "No significant probability"
+
+
+def test_predict_all_max_preds():
+    """Verify vectorized top-k predict_all matches full predict_all[:k] and handles edge cases."""
+    ref = np.load(REF_NPZ)
+
+    clf = OurRandomForestClassifier(workers=1)
+    clf.cls.set_params(random_state=42)
+    clf.learn_from(ref["X_train"], ref["y_train"])
+
+    X_test = ref["X_test"]
+    full_ids, full_scores = clf.predict_all(X_test)
+    top3_ids, top3_scores = clf.predict_all(X_test, max_preds=3)
+
+    assert len(top3_ids) == len(X_test)
+    assert len(top3_scores) == len(X_test)
+    for f_ids, f_sc, t_ids, t_sc in zip(full_ids, full_scores, top3_ids, top3_scores):
+        assert t_ids == f_ids[:3]
+        assert t_sc == pytest.approx(f_sc[:3])
+        assert all(isinstance(cid, int) for cid in t_ids)
+        assert all(isinstance(s, float) for s in t_sc)
+
+    # max_preds >= n_classes returns all classes
+    n_classes = len(clf.cls.classes_)
+    all_ids, all_scores = clf.predict_all(X_test[:5], max_preds=n_classes + 5)
+    assert all_ids == full_ids[:5]
+    assert all_scores == full_scores[:5]
+
+    # max_preds <= 0 returns empty lists per object
+    empty_ids, empty_scores = clf.predict_all(X_test[:5], max_preds=0)
+    assert empty_ids == [[] for _ in range(5)]
+    assert empty_scores == [[] for _ in range(5)]
