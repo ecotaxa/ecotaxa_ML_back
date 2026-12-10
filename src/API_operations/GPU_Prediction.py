@@ -20,7 +20,7 @@ from BO.Prediction import DeepFeatures
 from BO.Project import ProjectBO
 from BO.ProjectSet import LimitedInCategoriesProjectSet, FeatureConsistentProjectSet
 from BO.Rights import RightsBO, Action
-from BO.Training import TrainingBO
+from BO.Training import TrainingBO, PredictionBO
 from DB.Object import ObjectIDListT
 from DB.Project import Project
 from DB.helpers import Result
@@ -341,7 +341,9 @@ In second step 'Choice of Learning Set categories and size', where the learning 
                 )
                 np_chunk = np.concatenate([np_chunk, np_deep_features_chunk], axis=1)
             logger.info("Predicting one chunk of %d objects", len(obj_ids))
-            list_classif_ids, list_scores = classifier.predict_all(np_chunk)
+            list_classif_ids, list_scores = classifier.predict_all(
+                np_chunk, PredictionBO.MAX_PREDICTIONS_PER_OBJECT
+            )
             logger.info("Predicted %d objects, writing classifications", len(obj_ids))
             target_obj_set = EnumeratedObjectSet(self.session, obj_ids)
             try:
@@ -349,7 +351,10 @@ In second step 'Choice of Learning Set categories and size', where the learning 
                     training, list_classif_ids, list_scores
                 )
                 nb_changes += nb_upd
-                logger.info("Changes :%s", str(all_changes)[:1000])
+                logger.info(
+                    "Changes :%s",
+                    str({k: len(v) for k, v in all_changes.items()})[:1000],
+                )
                 training.advance()
                 self.session.commit()
             except (IntegrityError, OperationalError) as e:

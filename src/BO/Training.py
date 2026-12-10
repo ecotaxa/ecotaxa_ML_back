@@ -7,14 +7,8 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional, List, Dict, NamedTuple  # , Tuple
 
-# from sqlalchemy import (
-#     tuple_,
-#     values,
-#     column,
-#     Integer,
-#     DateTime as sqla_DateTime,
-#     BigInteger,
-# )
+from sqlalchemy import bindparam, literal
+from sqlalchemy.dialects.postgresql import ARRAY
 
 from BO.Classification import (
     # HistoricalLastClassif,
@@ -37,8 +31,10 @@ from DB.Prediction import (
 )
 from DB.Training import Training, TrainingIDT, IN_PROGRESS_DATE
 from DB.User import UserIDT
-from DB.helpers.Core import select
-from DB.helpers.ORM import Delete, any_  # , and_
+from DB.helpers.Core import select, delete
+from DB.helpers.Direct import func
+from DB.helpers.ORM import Delete, any_, column  # , and_
+from DB.helpers.Postgres import BIGINT, INTEGER, DOUBLE_PRECISION
 from helpers import DateTime
 from helpers.DynamicLogs import get_logger
 # from helpers.Timer import CodeTimer
@@ -201,7 +197,9 @@ class PredictionBO(object):
     ) -> Dict[ClassifIDT, List[ClassifScore]]:
         # Bulk insert into the Predictions table, of max_preds (classif_id, score) per object
         max_preds = self.MAX_PREDICTIONS_PER_OBJECT
-        preds_for_bulk = []
+        object_ids_flat: List[ObjectIDT] = []
+        classif_ids_flat: List[ClassifIDT] = []
+        scores_flat: List[float] = []
         preds_by_object: Dict[ObjectIDT, List[ClassifScore]] = {}
         for obj_id, list_classifs, list_scores in zip(
             self.object_ids, classif_id_lists, classif_score_lists
@@ -214,15 +212,45 @@ class PredictionBO(object):
             ]
             preds_by_object[obj_id] = preds_for_object
             for pred_classif, pred_score in preds_for_object:
-                preds_for_bulk.append(
-                    {
-                        Prediction.training_id.name: training_id,
-                        Prediction.object_id.name: obj_id,
-                        Prediction.classif_id.name: pred_classif,
-                        Prediction.score.name: pred_score,
-                    }
+                object_ids_flat.append(obj_id)
+                classif_ids_flat.append(pred_classif)
+                scores_flat.append(pred_score)
+        if object_ids_flat:
+            unnest_tbl = (
+                func.unnest(
+                    bindparam("object_ids", type_=ARRAY(BIGINT)),
+                    bindparam("classif_ids", type_=ARRAY(INTEGER)),
+                    bindparam("scores", type_=ARRAY(DOUBLE_PRECISION)),
                 )
-        self.session.bulk_insert_mappings(Prediction, preds_for_bulk)
+                .table_valued(
+                    column("object_id", BIGINT),
+                    column("classif_id", INTEGER),
+                    column("score", DOUBLE_PRECISION),
+                )
+                .render_derived(name="u")
+            )
+            ins_qry = Prediction.__table__.insert().from_select(
+                [
+                    Prediction.training_id.name,
+                    Prediction.object_id.name,
+                    Prediction.classif_id.name,
+                    Prediction.score.name,
+                ],
+                select(
+                    literal(training_id, type_=INTEGER),
+                    unnest_tbl.c.object_id,
+                    unnest_tbl.c.classif_id,
+                    unnest_tbl.c.score,
+                ),
+            )
+            self.session.execute(
+                ins_qry,
+                {
+                    "object_ids": object_ids_flat,
+                    "classif_ids": classif_ids_flat,
+                    "scores": scores_flat,
+                },
+            )
         return preds_by_object
 
     def historize_predictions(self) -> PredictionBO:
@@ -230,23 +258,32 @@ class PredictionBO(object):
         Historize by moving Prediction rows to PredictionHisto table
         Note: A prediction can be _partly_ historized, i.e. some objects are in history but not some others.
         """
-        here_sel = select(
-            Prediction.training_id,
-            Prediction.object_id,
-            Prediction.classif_id,
-            Prediction.score,
-        ).where(Prediction.object_id == any_(self.object_ids))
+        del_cte = (
+            delete(Prediction)
+            .where(Prediction.object_id == any_(self.object_ids))
+            .returning(
+                Prediction.training_id,
+                Prediction.object_id,
+                Prediction.classif_id,
+                Prediction.score,
+            )
+            .cte("deleted")
+        )
         histo_qry = PredictionHisto.__table__.insert().from_select(
             [
-                Prediction.training_id.name,
-                Prediction.object_id.name,
-                Prediction.classif_id.name,
-                Prediction.score.name,
+                PredictionHisto.training_id.name,
+                PredictionHisto.object_id.name,
+                PredictionHisto.classif_id.name,
+                PredictionHisto.score.name,
             ],
-            here_sel,
+            select(
+                del_cte.c.training_id,
+                del_cte.c.object_id,
+                del_cte.c.classif_id,
+                del_cte.c.score,
+            ),
         )
         self.session.execute(histo_qry)
-        self._remove_current_predictions()
         return self
 
     def _remove_current_predictions(self) -> PredictionBO:
