@@ -139,7 +139,7 @@ class Config(object):
 
     def get_batch_size(self) -> int:
         val = self._get(ConfigKey.BATCH_SIZE)
-        return int(val) if val else 16
+        return int(val) if val else 64  # 16 consumes 800M, 2.5G for 64
 
     def get_workers(self) -> int:
         val = self._get(ConfigKey.WORKERS)

@@ -151,7 +151,7 @@ class EcoTaxaGenerator(object):
                 raise ImageReadError(msg % path)
             return None
         # TODO: No idea why the 255
-        return red / 255
+        return red.astype(np.float32) / np.float32(255.0)
 
     def get_batch_with_indexes(self, index):
         """
@@ -216,7 +216,7 @@ class EcoTaxaGenerator(object):
 
             # create a square, empty output, of desired dimension, filled with padding value
             pad_value = self.padding_value(img)
-            img_square = np.full(self.input_shape, pad_value)
+            img_square = np.full(self.input_shape, pad_value, dtype=np.float32)
 
             # compute number of pixels to leave blank
             offset_ver = int((input_size - h) / 2)  # on top and bottom of image

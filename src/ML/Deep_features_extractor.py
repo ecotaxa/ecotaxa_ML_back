@@ -12,12 +12,14 @@
 #
 
 import os
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from io import StringIO
 from typing import IO, Any, Dict, Optional, Tuple
 
+import cv2 as cv
 import numpy as np
 import onnxruntime as ort
-import numpy as np
 import pandas as pd  # type: ignore
 
 from DB.CNNFeatureVector import N_DEEP_FEATURES
@@ -105,8 +107,7 @@ class DeepFeaturesExtractor(MachineLearningBase):
         output_meta = my_fe.get_outputs()[0]
         output_name = output_meta.name
         batch_outputs = []
-        for i in range(len(batches)):
-            batch_images, _ = batches[i]
+        for batch_images in self._iter_prefetched_batches(batches):
             (batch_features,) = my_fe.run([output_name], {input_name: batch_images})
             batch_outputs.append(batch_features)
         if batch_outputs:
@@ -133,6 +134,48 @@ class DeepFeaturesExtractor(MachineLearningBase):
         reduced_features_df = pd.DataFrame(reduced_features, index=in_df.index)
         return reduced_features_df
 
+    def _iter_prefetched_batches(self, batches):
+        """
+        Prefetch batches in a bounded thread pool while preserving batch order.
+        """
+        num_batches = len(batches)
+        if num_batches == 0:
+            return
+        max_workers = max(1, min(self.workers, num_batches))
+        prefetch = min(num_batches, max_workers * 2)
+        prev_cv_threads = None
+        if max_workers > 1:
+            prev_cv_threads = cv.getNumThreads()
+            if prev_cv_threads != 1:
+                cv.setNumThreads(1)
+        try:
+            yield from self._do_prefetch_batches(
+                batches, max_workers, num_batches, prefetch
+            )
+        finally:
+            if prev_cv_threads is not None and prev_cv_threads != 1:
+                cv.setNumThreads(prev_cv_threads)
+
+    @staticmethod
+    def _do_prefetch_batches(
+        batches, max_workers: int, num_batches: int, prefetch: int
+    ):
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            futures = deque(
+                executor.submit(batches.__getitem__, i) for i in range(prefetch)
+            )
+            next_idx = prefetch
+            try:
+                for _ in range(num_batches):
+                    batch_images, _ = futures.popleft().result()
+                    if next_idx < num_batches:
+                        futures.append(executor.submit(batches.__getitem__, next_idx))
+                        next_idx += 1
+                    yield batch_images
+            except BaseException:
+                executor.shutdown(wait=True, cancel_futures=True)
+                raise
+
     def load_model(self, model_name):
         """
         Load saved ONNX model and NumpyPCA params, for the given model.
@@ -145,16 +188,33 @@ class DeepFeaturesExtractor(MachineLearningBase):
         logger.info("Load feature extractor and dimensionality reducer")
         sess_opts = ort.SessionOptions()
         sess_opts.log_severity_level = 2
+        sess_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+
+        cuda_opts = {
+            "cudnn_conv_algo_search": "HEURISTIC",
+            "arena_extend_strategy": "kSameAsRequested",
+        }
         providers = (
             ["CPUExecutionProvider"]
             if os.environ.get("CUDA_VISIBLE_DEVICES") == ""
-            else ["CUDAExecutionProvider", "CPUExecutionProvider"]
+            else [("CUDAExecutionProvider", cuda_opts), "CPUExecutionProvider"]
         )
         my_fe = ort.InferenceSession(
             str(self.model_dir.extractor_onnx_path(model_name)),
             sess_options=sess_opts,
             providers=providers,
         )
+        if (
+            any(
+                (p[0] if isinstance(p, tuple) else p) == "CUDAExecutionProvider"
+                for p in providers
+            )
+            and "CUDAExecutionProvider" not in my_fe.get_providers()
+        ):
+            logger.warning(
+                "CUDAExecutionProvider unavailable, falling back to %s",
+                my_fe.get_providers(),
+            )
         # get model input shape, removing the batch dimension at index 0
         input_shape = tuple(int(x) for x in my_fe.get_inputs()[0].shape[1:])
         pca = NumpyPCA(self.model_dir.reducer_npz_path(model_name))

@@ -26,7 +26,7 @@ def test_config_batch_size_and_workers_defaults(monkeypatch, tmp_path):
     monkeypatch.delenv("WORKERS", raising=False)
 
     cfg = Config()
-    assert cfg.get_batch_size() == 16
+    assert cfg.get_batch_size() == 64
     assert cfg.get_workers() == 10
 
 
