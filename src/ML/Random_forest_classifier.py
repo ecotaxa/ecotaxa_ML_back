@@ -6,7 +6,7 @@
 #
 # @see README.md
 #
-from typing import List, Tuple, Union
+from typing import List, Optional, Tuple, Union
 
 import numpy as np  # type: ignore
 from sklearn.ensemble import RandomForestClassifier  # type: ignore
@@ -57,20 +57,32 @@ class OurRandomForestClassifier(object):
         return classif_ids, scores
 
     def predict_all(
-        self, to_predict: np.ndarray
+        self, to_predict: np.ndarray, max_preds: Optional[int] = None
     ) -> Tuple[List[ClassifIDListT], List[List[float]]]:
         """
-        Predict, i.e. return all target values (classif_id) for the given objects in descending score order.
+        Predict, i.e. return target values (classif_id) for the given objects in descending score order.
         Input np array must have the same columns as in training samples during build.
-        For each input line, the returned array contains all guessed classification ID, and their scores.
+        For each input line, the returned array contains guessed classification IDs, and their scores.
+        If max_preds is given, only the top max_preds predictions per object are returned.
         """
         predict_result = self.cls.predict_proba(to_predict)
-        classif_ids = list()
-        scores = list()
-        for obj_probas in predict_result:
-            # Get the order of predicted probabilities in descending order
-            sorted_indexes = np.flip(np.argsort(obj_probas))
-            # Add all predictions to result
-            classif_ids.append(self.cls.classes_[sorted_indexes].tolist())
-            scores.append(obj_probas[sorted_indexes].tolist())
+        n_objects, n_classes = predict_result.shape
+        if n_objects == 0:
+            return [], []
+        if max_preds is not None and max_preds <= 0:
+            return [[] for _ in range(n_objects)], [[] for _ in range(n_objects)]
+        if max_preds is not None and max_preds < n_classes:
+            # Partition only the top max_preds scores per row, then sort those columns descending
+            part_idx = np.argpartition(predict_result, n_classes - max_preds, axis=1)[
+                :, -max_preds:
+            ]
+            part_scores = np.take_along_axis(predict_result, part_idx, axis=1)
+            order = np.argsort(-part_scores, axis=1, kind="stable")
+            sorted_indexes = np.take_along_axis(part_idx, order, axis=1)
+            top_scores = np.take_along_axis(part_scores, order, axis=1)
+        else:
+            sorted_indexes = np.argsort(-predict_result, axis=1, kind="stable")
+            top_scores = np.take_along_axis(predict_result, sorted_indexes, axis=1)
+        classif_ids = self.cls.classes_[sorted_indexes].tolist()
+        scores = top_scores.tolist()
         return classif_ids, scores

@@ -79,7 +79,7 @@ from DB.Taxonomy import Taxonomy
 from DB.helpers import Result, SQL
 from DB.helpers.Core import select
 
-# from DB.helpers.Direct import func
+from DB.helpers.Direct import func
 from DB.helpers.ORM import Delete, Update, any_, and_, or_, case
 from DB.helpers.Postgres import pg_insert, PgInsert
 from DB.helpers.SQL import (
@@ -717,9 +717,9 @@ class EnumeratedObjectSet(MappedTable):
         # TODO: Below not clear nor clean
         ins_qry = ins_qry.on_conflict_do_nothing(constraint="objectsclassifhisto_pkey")
         # logger.info("Histo query: %s", ins_qry.compile())
-        ins_qry_cnt = ins_qry.returning(och.objid)
-        result = self.session.execute(ins_qry_cnt)
-        nb_obj_histos = len(result.fetchall())
+        ins_cte = ins_qry.returning(och.objid).cte("ins")
+        cnt_qry = select(func.count()).select_from(ins_cte)
+        nb_obj_histos = self.session.execute(cnt_qry).scalar_one()
         logger.info(
             " %d out of %d rows copied to log", nb_obj_histos, len(self.object_ids)
         )
