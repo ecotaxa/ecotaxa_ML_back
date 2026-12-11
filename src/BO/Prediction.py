@@ -189,7 +189,7 @@ class DeepFeatures(object):
         Read CNN lines AKA features, in order, for given object_ids
         """
         sql = """
-            SELECT features
+            SELECT features::real[]
             FROM obj_cnn_features_vector
             JOIN UNNEST(:oids) WITH ORDINALITY AS ordr (objid, seq) ON objcnnid = ordr.objid
             ORDER BY ordr.seq
@@ -209,13 +209,7 @@ class DeepFeatures(object):
         )  # type: np.ndarray
         ndx = 0
         for a_row in res:
-            raw_feats = a_row[0]
-            all_feats = (
-                raw_feats.strip("[]").split(",")
-                if type(raw_feats) == str
-                else raw_feats
-            )
-            ret[ndx] = [float(x) for x in all_feats]
+            ret[ndx] = a_row[0]
             ndx += 1
         assert ndx == len(
             oid_lst
