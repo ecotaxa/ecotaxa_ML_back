@@ -3,7 +3,7 @@
 # This file is part of Ecotaxa, see license.md in the application root directory for license informations.
 # Copyright (C) 2015-2020  Picheral, Colin, Irisson (UPMC-CNRS)
 #
-from typing import Tuple, List, Set, Dict, TypeVar, Type, Any, Union
+from typing import Tuple, List, Set, Dict, TypeVar, Type, Any, Union, ClassVar
 
 # noinspection PyUnresolvedReferences
 from sqlalchemy import (
@@ -11,6 +11,8 @@ from sqlalchemy import (
     inspect,
     MetaData,
     Table,
+    TableClause,
+    table,
     any_ as _pg_any,
     all_ as _pg_all,
     not_,
@@ -19,18 +21,22 @@ from sqlalchemy import (
     func,
     case,
     text,
-    select,
     column,
     Integer,
+    SmallInteger,
     Float,
     FLOAT,
+    event,
+    select,
+    update,
+    delete,
     desc,
     values,
 )
 # For exporting
 # noinspection PyUnresolvedReferences
 from sqlalchemy.engine.row import Row
-from sqlalchemy.ext.declarative import declarative_base
+
 # noinspection PyUnresolvedReferences
 from sqlalchemy.orm import (
     Query,
@@ -39,13 +45,17 @@ from sqlalchemy.orm import (
     joinedload,
     subqueryload,
     selectinload,
+    InstrumentedAttribute,
+    DeclarativeBase,
+    load_only,
+    Bundle,
 )
 # noinspection PyUnresolvedReferences
 from sqlalchemy.orm import relationship, RelationshipProperty, aliased, Mapped
 # noinspection PyUnresolvedReferences
-from sqlalchemy.sql import Delete, Update, Insert, ColumnElement
+from sqlalchemy.sql import Select, Delete, Update, Insert, ColumnElement
 # noinspection PyUnresolvedReferences
-from sqlalchemy.sql.elements import Label
+from sqlalchemy.sql.elements import Label, CollectionAggregate
 # noinspection PyUnresolvedReferences
 from sqlalchemy.sql.functions import concat
 # noinspection PyUnresolvedReferences
@@ -53,13 +63,13 @@ from sqlalchemy.sql.selectable import Alias
 
 from . import Session
 
-_Base: type = declarative_base()
 
-
-class Model(_Base):  # type: ignore
-    __abstract__ = True  # prevent SQLAlchemy from trying to map
-    __tablename__: str
-    __table__: Any
+class Model(DeclarativeBase):
+    __abstract__ = (
+        True  # TODO: Should not be needed that high. Maybe in some child classes.
+    )
+    # All our models are based on Tables. In general case it's a FromClause, but not here.
+    __table__: ClassVar[Table]
 
 
 # Just forD fun :)
@@ -202,13 +212,11 @@ def clone_of(an_obj: M) -> M:
 #     return Ret
 
 
-def any_(items_list: Union[List[int], List[str]]):
-    # TODO: Get proper mapping, it seems a bit too much for sqlalchemy-stubs
+def any_(items_list: Union[List[int], List[str]]) -> CollectionAggregate[bool]:
     # noinspection PyTypeChecker
     return _pg_any(items_list)  # type: ignore
 
 
 def all_(items_list: Union[List[int], List[str]]):
-    # TODO: Get proper mapping, it seems a bit too much for sqlalchemy-stubs
     # noinspection PyTypeChecker
     return _pg_all(items_list)  # type: ignore

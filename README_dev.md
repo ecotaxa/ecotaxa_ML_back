@@ -4,9 +4,9 @@ This document provides instructions for setting up a development environment for
 
 ## Prerequisites
 
-- **Python 3.8**: The project is strictly pinned to Python 3.8.
+- **Python 3.12**: The project is configured to use Python 3.12. We're pinned there because of Pascal (sm_6.1) GPU on production box
 - **PostgreSQL**: Installation of PostgreSQL binaries (version 10+). A running instance is not required for tests, as they can create a temporary database from scratch if `initdb` and `pg_ctl` are available.
-- **GPU (Optional but recommended)**: For running ML tasks efficiently. Requires NVIDIA drivers and CUDA 11.4 compatible toolkit.
+- **GPU (Optional but recommended)**: For running ML tasks efficiently. Requires NVIDIA drivers and a CUDA 12.x compatible toolkit with cuDNN 9 (see the TensorFlow tested build configurations for the exact minor versions).
 
 ## Installation
 
@@ -18,18 +18,22 @@ cd ecotaxa_ML_back
 
 ### 2. Create a virtual environment
 ```bash
-python3.8 -m venv venv38
-source venv38/bin/activate
+python3.12 -m venv venv312
+source venv312/bin/activate
 ```
 
 ### 3. Install dependencies
-Install the project in editable mode with development dependencies. 
-**Note:** `imgaug` must be compiled from source to avoid compatibility issues.
+Install the project in editable mode with development dependencies.
 
 ```bash
-pip install --upgrade pip wheel setuptools
-pip install -e ".[dev]" --no-binary=imgaug
+pip install --upgrade pip wheel "setuptools<81"
+pip install -e ".[dev]"
 ```
+
+**Note:** `setuptools<81` is required because `tensorflow-hub` still imports
+`pkg_resources`, which was removed in setuptools 81. TensorFlow 2.16+ defaults
+to Keras 3; the package sets `TF_USE_LEGACY_KERAS=1` and uses `tf-keras` to keep
+the existing Keras 2 models working.
 
 ## Configuration
 

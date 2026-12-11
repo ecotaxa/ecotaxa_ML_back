@@ -1,0 +1,610 @@
+$ docker run --rm -v "$PWD":/work -w /work python:3.11-slim bash -c "
+  pip install -q 'tensorflow<2.17' 'numpy<2' 'onnx<1.17' 'protobuf<4' tf2onnx onnxruntime scikit-learn &&
+  python /work/migrate.py /work/io_ifcb /work/io_flowcam /work/io_flowcam_no_scalebar /work/io_lisst_holo_2026-06 /work/io_UVP5SD-2024-01 /work/io_loki_2024-04 /work/io_uvp6_beta_2022-01-26 /work/io_flowcam_colour_beta_2025-04-28 /work/io_ifcb_crop_18px /work/io_planktoscope_2022-09 /work/io_zoocam_2022-04-06 /work/io_flowcam_macro_2024-04 /work/io_isiis /work/io_UVP5HD-2024-01 /work/io_zooscan
+"
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv
+
+[notice] A new release of pip is available: 24.0 -> 26.3
+[notice] To update, run: pip install --upgrade pip
+2026-12-06 10:28:26.994541: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:28:26.997483: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:28:27.007488: E external/local_xla/xla/stream_executor/cuda/cuda_fft.cc:479] Unable to register cuFFT factory: Attempting to register factory for plugin cuFFT when one has already been registered
+2026-12-06 10:28:27.028615: E external/local_xla/xla/stream_executor/cuda/cuda_dnn.cc:10575] Unable to register cuDNN factory: Attempting to register factory for plugin cuDNN when one has already been registered
+2026-12-06 10:28:27.028678: E external/local_xla/xla/stream_executor/cuda/cuda_blas.cc:1442] Unable to register cuBLAS factory: Attempting to register factory for plugin cuBLAS when one has already been registered
+2026-12-06 10:28:27.041851: I tensorflow/core/platform/cpu_feature_guard.cc:210] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+2026-12-06 10:28:27.909900: W tensorflow/compiler/tf2tensorrt/utils/py_utils.cc:38] TF-TRT Warning: Could not find TensorRT
+/usr/local/lib/python3.11/site-packages/sklearn/base.py:525: InconsistentVersionWarning: Trying to unpickle estimator PCA from version 0.24.1 when using version 1.9.1. This might lead to breaking code or invalid results. Use at your own risk. For more info please refer to:
+https://scikit-learn.org/stable/model_persistence.html#security-maintainability-limitations
+  warnings.warn(
+2026-12-06 10:28:29.553664: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:28:29.556517: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:28:29.566601: E external/local_xla/xla/stream_executor/cuda/cuda_fft.cc:479] Unable to register cuFFT factory: Attempting to register factory for plugin cuFFT when one has already been registered
+2026-12-06 10:28:29.587377: E external/local_xla/xla/stream_executor/cuda/cuda_dnn.cc:10575] Unable to register cuDNN factory: Attempting to register factory for plugin cuDNN when one has already been registered
+2026-12-06 10:28:29.587428: E external/local_xla/xla/stream_executor/cuda/cuda_blas.cc:1442] Unable to register cuBLAS factory: Attempting to register factory for plugin cuBLAS when one has already been registered
+2026-12-06 10:28:29.599799: I tensorflow/core/platform/cpu_feature_guard.cc:210] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+2026-12-06 10:28:30.416275: W tensorflow/compiler/tf2tensorrt/utils/py_utils.cc:38] TF-TRT Warning: Could not find TensorRT
+2026-12-06 10:28:31,973 - WARNING - ***IMPORTANT*** Installed protobuf is not cpp accelerated. Conversion will be extremely slow. See https://github.com/onnx/tensorflow-onnx/issues/1557
+2026-12-06 10:28:31,975 - WARNING - '--tag' not specified for saved_model. Using --tag serve
+2026-12-06 10:28:36,215 - INFO - Fingerprint not found. Saved model loading will continue.
+2026-12-06 10:28:36,215 - INFO - path_and_singleprint metric could not be logged. Saved model loading will continue.
+2026-12-06 10:28:36,233 - INFO - Signatures found in model: [serving_default].
+2026-12-06 10:28:36,233 - WARNING - '--signature_def' not specified, using first signature: serving_default
+2026-12-06 10:28:36,234 - INFO - Output names: ['keras_layer']
+2026-12-06 10:28:36.526442: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:28:36.526596: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:28:39.940125: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:28:39.940313: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:28:40,326 - INFO - Using tensorflow=2.16.2, onnx=1.16.2, tf2onnx=1.17.0/None
+2026-12-06 10:28:40,326 - INFO - Using opset <onnx, 17>
+2026-12-06 10:28:40,531 - INFO - Computed 0 values for constant folding
+2026-12-06 10:28:40,927 - INFO - Optimizing ONNX model
+2026-12-06 10:28:42,598 - INFO - After optimization: BatchNormalization -52 (52->0), Const -241 (350->109), Identity -2 (2->0), Reshape -17 (17->0), Transpose -226 (227->1)
+2026-12-06 10:28:42,670 - INFO -
+2026-12-06 10:28:42,670 - INFO - Successfully converted TensorFlow model /work/io_ifcb/feature_extractor to ONNX
+2026-12-06 10:28:42,670 - INFO - Model inputs: ['keras_layer_input']
+2026-12-06 10:28:42,670 - INFO - Model outputs: ['keras_layer']
+2026-12-06 10:28:42,670 - INFO - ONNX model is saved at /work/io_ifcb/feature_extractor.onnx
+2026-12-06 10:28:48.598808: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:28:48.601455: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:28:48.611925: E external/local_xla/xla/stream_executor/cuda/cuda_fft.cc:479] Unable to register cuFFT factory: Attempting to register factory for plugin cuFFT when one has already been registered
+2026-12-06 10:28:48.632681: E external/local_xla/xla/stream_executor/cuda/cuda_dnn.cc:10575] Unable to register cuDNN factory: Attempting to register factory for plugin cuDNN when one has already been registered
+2026-12-06 10:28:48.632730: E external/local_xla/xla/stream_executor/cuda/cuda_blas.cc:1442] Unable to register cuBLAS factory: Attempting to register factory for plugin cuBLAS when one has already been registered
+2026-12-06 10:28:48.645035: I tensorflow/core/platform/cpu_feature_guard.cc:210] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+2026-12-06 10:28:49.432773: W tensorflow/compiler/tf2tensorrt/utils/py_utils.cc:38] TF-TRT Warning: Could not find TensorRT
+2026-12-06 10:28:50,985 - WARNING - ***IMPORTANT*** Installed protobuf is not cpp accelerated. Conversion will be extremely slow. See https://github.com/onnx/tensorflow-onnx/issues/1557
+2026-12-06 10:28:50,987 - WARNING - '--tag' not specified for saved_model. Using --tag serve
+2026-12-06 10:28:55,291 - INFO - Fingerprint not found. Saved model loading will continue.
+2026-12-06 10:28:55,291 - INFO - path_and_singleprint metric could not be logged. Saved model loading will continue.
+2026-12-06 10:28:55,309 - INFO - Signatures found in model: [serving_default].
+2026-12-06 10:28:55,309 - WARNING - '--signature_def' not specified, using first signature: serving_default
+2026-12-06 10:28:55,310 - INFO - Output names: ['keras_layer']
+2026-12-06 10:28:55.600100: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:28:55.600280: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:28:58.997561: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:28:58.997774: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:28:59,384 - INFO - Using tensorflow=2.16.2, onnx=1.16.2, tf2onnx=1.17.0/None
+2026-12-06 10:28:59,384 - INFO - Using opset <onnx, 17>
+2026-12-06 10:28:59,592 - INFO - Computed 0 values for constant folding
+2026-12-06 10:28:59,989 - INFO - Optimizing ONNX model
+2026-12-06 10:29:01,682 - INFO - After optimization: BatchNormalization -52 (52->0), Const -241 (350->109), Identity -2 (2->0), Reshape -17 (17->0), Transpose -226 (227->1)
+2026-12-06 10:29:01,718 - INFO -
+2026-12-06 10:29:01,718 - INFO - Successfully converted TensorFlow model /work/io_flowcam/feature_extractor to ONNX
+2026-12-06 10:29:01,718 - INFO - Model inputs: ['keras_layer_input']
+2026-12-06 10:29:01,718 - INFO - Model outputs: ['keras_layer']
+2026-12-06 10:29:01,718 - INFO - ONNX model is saved at /work/io_flowcam/feature_extractor.onnx
+2026-12-06 10:29:07.550264: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:29:07.552974: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:29:07.563486: E external/local_xla/xla/stream_executor/cuda/cuda_fft.cc:479] Unable to register cuFFT factory: Attempting to register factory for plugin cuFFT when one has already been registered
+2026-12-06 10:29:07.584411: E external/local_xla/xla/stream_executor/cuda/cuda_dnn.cc:10575] Unable to register cuDNN factory: Attempting to register factory for plugin cuDNN when one has already been registered
+2026-12-06 10:29:07.584464: E external/local_xla/xla/stream_executor/cuda/cuda_blas.cc:1442] Unable to register cuBLAS factory: Attempting to register factory for plugin cuBLAS when one has already been registered
+2026-12-06 10:29:07.596932: I tensorflow/core/platform/cpu_feature_guard.cc:210] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+2026-12-06 10:29:08.387946: W tensorflow/compiler/tf2tensorrt/utils/py_utils.cc:38] TF-TRT Warning: Could not find TensorRT
+2026-12-06 10:29:09,937 - WARNING - ***IMPORTANT*** Installed protobuf is not cpp accelerated. Conversion will be extremely slow. See https://github.com/onnx/tensorflow-onnx/issues/1557
+2026-12-06 10:29:09,940 - WARNING - '--tag' not specified for saved_model. Using --tag serve
+2026-12-06 10:29:14,349 - INFO - Fingerprint not found. Saved model loading will continue.
+2026-12-06 10:29:14,349 - INFO - path_and_singleprint metric could not be logged. Saved model loading will continue.
+2026-12-06 10:29:14,368 - INFO - Signatures found in model: [serving_default].
+2026-12-06 10:29:14,368 - WARNING - '--signature_def' not specified, using first signature: serving_default
+2026-12-06 10:29:14,369 - INFO - Output names: ['keras_layer']
+2026-12-06 10:29:14.672357: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:29:14.672539: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:29:18.074723: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:29:18.074931: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:29:18,458 - INFO - Using tensorflow=2.16.2, onnx=1.16.2, tf2onnx=1.17.0/None
+2026-12-06 10:29:18,459 - INFO - Using opset <onnx, 17>
+2026-12-06 10:29:18,668 - INFO - Computed 0 values for constant folding
+2026-12-06 10:29:19,065 - INFO - Optimizing ONNX model
+2026-12-06 10:29:20,715 - INFO - After optimization: BatchNormalization -52 (52->0), Const -241 (350->109), Identity -2 (2->0), Reshape -17 (17->0), Transpose -226 (227->1)
+2026-12-06 10:29:20,751 - INFO -
+2026-12-06 10:29:20,751 - INFO - Successfully converted TensorFlow model /work/io_flowcam_no_scalebar/feature_extractor to ONNX
+2026-12-06 10:29:20,751 - INFO - Model inputs: ['keras_layer_input']
+2026-12-06 10:29:20,751 - INFO - Model outputs: ['keras_layer']
+2026-12-06 10:29:20,751 - INFO - ONNX model is saved at /work/io_flowcam_no_scalebar/feature_extractor.onnx
+/usr/local/lib/python3.11/site-packages/sklearn/base.py:525: InconsistentVersionWarning: Trying to unpickle estimator PCA from version 1.0.2 when using version 1.9.1. This might lead to breaking code or invalid results. Use at your own risk. For more info please refer to:
+https://scikit-learn.org/stable/model_persistence.html#security-maintainability-limitations
+  warnings.warn(
+2026-12-06 10:29:26.483773: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:29:26.486443: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:29:26.496883: E external/local_xla/xla/stream_executor/cuda/cuda_fft.cc:479] Unable to register cuFFT factory: Attempting to register factory for plugin cuFFT when one has already been registered
+2026-12-06 10:29:26.517797: E external/local_xla/xla/stream_executor/cuda/cuda_dnn.cc:10575] Unable to register cuDNN factory: Attempting to register factory for plugin cuDNN when one has already been registered
+2026-12-06 10:29:26.517845: E external/local_xla/xla/stream_executor/cuda/cuda_blas.cc:1442] Unable to register cuBLAS factory: Attempting to register factory for plugin cuBLAS when one has already been registered
+2026-12-06 10:29:26.530360: I tensorflow/core/platform/cpu_feature_guard.cc:210] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+2026-12-06 10:29:27.319365: W tensorflow/compiler/tf2tensorrt/utils/py_utils.cc:38] TF-TRT Warning: Could not find TensorRT
+2026-12-06 10:29:28,852 - WARNING - ***IMPORTANT*** Installed protobuf is not cpp accelerated. Conversion will be extremely slow. See https://github.com/onnx/tensorflow-onnx/issues/1557
+2026-12-06 10:29:28,854 - WARNING - '--tag' not specified for saved_model. Using --tag serve
+2026-12-06 10:29:33,823 - INFO - Fingerprint not found. Saved model loading will continue.
+2026-12-06 10:29:33,824 - INFO - path_and_singleprint metric could not be logged. Saved model loading will continue.
+2026-12-06 10:29:33,850 - INFO - Signatures found in model: [serving_default].
+2026-12-06 10:29:33,850 - WARNING - '--signature_def' not specified, using first signature: serving_default
+2026-12-06 10:29:33,850 - INFO - Output names: ['keras_layer']
+2026-12-06 10:29:34.195823: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:29:34.196001: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:29:37.495903: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:29:37.496091: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:29:37,909 - INFO - Using tensorflow=2.16.2, onnx=1.16.2, tf2onnx=1.17.0/None
+2026-12-06 10:29:37,910 - INFO - Using opset <onnx, 17>
+2026-12-06 10:29:38,121 - INFO - Computed 0 values for constant folding
+2026-12-06 10:29:38,897 - INFO - Optimizing ONNX model
+2026-12-06 10:29:40,299 - INFO - After optimization: BatchNormalization -52 (52->0), Const -241 (350->109), Identity -2 (2->0), Reshape -17 (17->0), Transpose -226 (227->1)
+2026-12-06 10:29:40,333 - INFO -
+2026-12-06 10:29:40,333 - INFO - Successfully converted TensorFlow model /work/io_lisst_holo_2026-06/feature_extractor to ONNX
+2026-12-06 10:29:40,333 - INFO - Model inputs: ['keras_layer_input']
+2026-12-06 10:29:40,333 - INFO - Model outputs: ['keras_layer']
+2026-12-06 10:29:40,333 - INFO - ONNX model is saved at /work/io_lisst_holo_2026-06/feature_extractor.onnx
+2026-12-06 10:29:46.883112: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:29:46.885761: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:29:46.896127: E external/local_xla/xla/stream_executor/cuda/cuda_fft.cc:479] Unable to register cuFFT factory: Attempting to register factory for plugin cuFFT when one has already been registered
+2026-12-06 10:29:46.916586: E external/local_xla/xla/stream_executor/cuda/cuda_dnn.cc:10575] Unable to register cuDNN factory: Attempting to register factory for plugin cuDNN when one has already been registered
+2026-12-06 10:29:46.916639: E external/local_xla/xla/stream_executor/cuda/cuda_blas.cc:1442] Unable to register cuBLAS factory: Attempting to register factory for plugin cuBLAS when one has already been registered
+2026-12-06 10:29:46.929112: I tensorflow/core/platform/cpu_feature_guard.cc:210] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+2026-12-06 10:29:47.709083: W tensorflow/compiler/tf2tensorrt/utils/py_utils.cc:38] TF-TRT Warning: Could not find TensorRT
+2026-12-06 10:29:49,252 - WARNING - ***IMPORTANT*** Installed protobuf is not cpp accelerated. Conversion will be extremely slow. See https://github.com/onnx/tensorflow-onnx/issues/1557
+2026-12-06 10:29:49,254 - WARNING - '--tag' not specified for saved_model. Using --tag serve
+2026-12-06 10:29:53,528 - INFO - Fingerprint not found. Saved model loading will continue.
+2026-12-06 10:29:53,528 - INFO - path_and_singleprint metric could not be logged. Saved model loading will continue.
+2026-12-06 10:29:53,547 - INFO - Signatures found in model: [serving_default].
+2026-12-06 10:29:53,547 - WARNING - '--signature_def' not specified, using first signature: serving_default
+2026-12-06 10:29:53,548 - INFO - Output names: ['keras_layer']
+2026-12-06 10:29:53.837721: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:29:53.837913: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:29:56.904709: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:29:56.904912: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:29:57,150 - INFO - Using tensorflow=2.16.2, onnx=1.16.2, tf2onnx=1.17.0/None
+2026-12-06 10:29:57,150 - INFO - Using opset <onnx, 17>
+2026-12-06 10:29:57,342 - INFO - Computed 0 values for constant folding
+2026-12-06 10:29:57,710 - INFO - Optimizing ONNX model
+2026-12-06 10:29:59,207 - INFO - After optimization: BatchNormalization -52 (52->0), Const -241 (350->109), Identity -2 (2->0), Reshape -17 (17->0), Transpose -226 (227->1)
+2026-12-06 10:29:59,229 - INFO -
+2026-12-06 10:29:59,229 - INFO - Successfully converted TensorFlow model /work/io_UVP5SD-2024-01/feature_extractor to ONNX
+2026-12-06 10:29:59,229 - INFO - Model inputs: ['keras_layer_input']
+2026-12-06 10:29:59,229 - INFO - Model outputs: ['keras_layer']
+2026-12-06 10:29:59,229 - INFO - ONNX model is saved at /work/io_UVP5SD-2024-01/feature_extractor.onnx
+/usr/local/lib/python3.11/site-packages/sklearn/base.py:525: InconsistentVersionWarning: Trying to unpickle estimator PCA from version 1.0 when using version 1.9.1. This might lead to breaking code or invalid results. Use at your own risk. For more info please refer to:
+https://scikit-learn.org/stable/model_persistence.html#security-maintainability-limitations
+  warnings.warn(
+2026-12-06 10:30:05.081874: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:30:05.084509: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:30:05.094881: E external/local_xla/xla/stream_executor/cuda/cuda_fft.cc:479] Unable to register cuFFT factory: Attempting to register factory for plugin cuFFT when one has already been registered
+2026-12-06 10:30:05.115307: E external/local_xla/xla/stream_executor/cuda/cuda_dnn.cc:10575] Unable to register cuDNN factory: Attempting to register factory for plugin cuDNN when one has already been registered
+2026-12-06 10:30:05.115358: E external/local_xla/xla/stream_executor/cuda/cuda_blas.cc:1442] Unable to register cuBLAS factory: Attempting to register factory for plugin cuBLAS when one has already been registered
+2026-12-06 10:30:05.127878: I tensorflow/core/platform/cpu_feature_guard.cc:210] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+2026-12-06 10:30:05.912309: W tensorflow/compiler/tf2tensorrt/utils/py_utils.cc:38] TF-TRT Warning: Could not find TensorRT
+2026-12-06 10:30:07,452 - WARNING - ***IMPORTANT*** Installed protobuf is not cpp accelerated. Conversion will be extremely slow. See https://github.com/onnx/tensorflow-onnx/issues/1557
+2026-12-06 10:30:07,453 - WARNING - '--tag' not specified for saved_model. Using --tag serve
+2026-12-06 10:30:12,443 - INFO - Fingerprint not found. Saved model loading will continue.
+2026-12-06 10:30:12,443 - INFO - path_and_singleprint metric could not be logged. Saved model loading will continue.
+2026-12-06 10:30:12,469 - INFO - Signatures found in model: [serving_default].
+2026-12-06 10:30:12,469 - WARNING - '--signature_def' not specified, using first signature: serving_default
+2026-12-06 10:30:12,469 - INFO - Output names: ['keras_layer']
+2026-12-06 10:30:12.812437: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:30:12.812626: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:30:16.108660: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:30:16.108856: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:30:16,501 - INFO - Using tensorflow=2.16.2, onnx=1.16.2, tf2onnx=1.17.0/None
+2026-12-06 10:30:16,501 - INFO - Using opset <onnx, 17>
+2026-12-06 10:30:16,709 - INFO - Computed 0 values for constant folding
+2026-12-06 10:30:17,102 - INFO - Optimizing ONNX model
+2026-12-06 10:30:18,866 - INFO - After optimization: BatchNormalization -52 (52->0), Const -241 (350->109), Identity -2 (2->0), Reshape -17 (17->0), Transpose -226 (227->1)
+2026-12-06 10:30:18,902 - INFO -
+2026-12-06 10:30:18,902 - INFO - Successfully converted TensorFlow model /work/io_loki_2024-04/feature_extractor to ONNX
+2026-12-06 10:30:18,902 - INFO - Model inputs: ['keras_layer_input']
+2026-12-06 10:30:18,902 - INFO - Model outputs: ['keras_layer']
+2026-12-06 10:30:18,902 - INFO - ONNX model is saved at /work/io_loki_2024-04/feature_extractor.onnx
+2026-12-06 10:30:25.326513: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:30:25.329217: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:30:25.339557: E external/local_xla/xla/stream_executor/cuda/cuda_fft.cc:479] Unable to register cuFFT factory: Attempting to register factory for plugin cuFFT when one has already been registered
+2026-12-06 10:30:25.359870: E external/local_xla/xla/stream_executor/cuda/cuda_dnn.cc:10575] Unable to register cuDNN factory: Attempting to register factory for plugin cuDNN when one has already been registered
+2026-12-06 10:30:25.359919: E external/local_xla/xla/stream_executor/cuda/cuda_blas.cc:1442] Unable to register cuBLAS factory: Attempting to register factory for plugin cuBLAS when one has already been registered
+2026-12-06 10:30:25.372347: I tensorflow/core/platform/cpu_feature_guard.cc:210] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+2026-12-06 10:30:26.152776: W tensorflow/compiler/tf2tensorrt/utils/py_utils.cc:38] TF-TRT Warning: Could not find TensorRT
+2026-12-06 10:30:27,700 - WARNING - ***IMPORTANT*** Installed protobuf is not cpp accelerated. Conversion will be extremely slow. See https://github.com/onnx/tensorflow-onnx/issues/1557
+2026-12-06 10:30:27,702 - WARNING - '--tag' not specified for saved_model. Using --tag serve
+2026-12-06 10:30:32,293 - INFO - Fingerprint not found. Saved model loading will continue.
+2026-12-06 10:30:32,293 - INFO - path_and_singleprint metric could not be logged. Saved model loading will continue.
+2026-12-06 10:30:32,312 - INFO - Signatures found in model: [serving_default].
+2026-12-06 10:30:32,312 - WARNING - '--signature_def' not specified, using first signature: serving_default
+2026-12-06 10:30:32,313 - INFO - Output names: ['keras_layer']
+2026-12-06 10:30:32.504869: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:30:32.505042: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:30:37.198956: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:30:37.199149: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:30:37,656 - INFO - Using tensorflow=2.16.2, onnx=1.16.2, tf2onnx=1.17.0/None
+2026-12-06 10:30:37,656 - INFO - Using opset <onnx, 17>
+2026-12-06 10:30:37,863 - INFO - Computed 0 values for constant folding
+2026-12-06 10:30:38,260 - INFO - Optimizing ONNX model
+2026-12-06 10:30:39,903 - INFO - After optimization: BatchNormalization -52 (52->0), Const -241 (350->109), Identity -2 (2->0), Reshape -17 (17->0), Transpose -226 (227->1)
+2026-12-06 10:30:39,942 - INFO -
+2026-12-06 10:30:39,942 - INFO - Successfully converted TensorFlow model /work/io_uvp6_beta_2022-01-26/feature_extractor to ONNX
+2026-12-06 10:30:39,942 - INFO - Model inputs: ['keras_layer_input']
+2026-12-06 10:30:39,942 - INFO - Model outputs: ['keras_layer']
+2026-12-06 10:30:39,942 - INFO - ONNX model is saved at /work/io_uvp6_beta_2022-01-26/feature_extractor.onnx
+2026-12-06 10:30:46.089620: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:30:46.093092: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:30:46.103459: E external/local_xla/xla/stream_executor/cuda/cuda_fft.cc:479] Unable to register cuFFT factory: Attempting to register factory for plugin cuFFT when one has already been registered
+2026-12-06 10:30:46.130095: E external/local_xla/xla/stream_executor/cuda/cuda_dnn.cc:10575] Unable to register cuDNN factory: Attempting to register factory for plugin cuDNN when one has already been registered
+2026-12-06 10:30:46.130147: E external/local_xla/xla/stream_executor/cuda/cuda_blas.cc:1442] Unable to register cuBLAS factory: Attempting to register factory for plugin cuBLAS when one has already been registered
+2026-12-06 10:30:46.142646: I tensorflow/core/platform/cpu_feature_guard.cc:210] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+2026-12-06 10:30:46.935393: W tensorflow/compiler/tf2tensorrt/utils/py_utils.cc:38] TF-TRT Warning: Could not find TensorRT
+2026-12-06 10:30:48,499 - WARNING - ***IMPORTANT*** Installed protobuf is not cpp accelerated. Conversion will be extremely slow. See https://github.com/onnx/tensorflow-onnx/issues/1557
+2026-12-06 10:30:48,501 - WARNING - '--tag' not specified for saved_model. Using --tag serve
+2026-12-06 10:30:53,607 - INFO - Fingerprint not found. Saved model loading will continue.
+2026-12-06 10:30:53,607 - INFO - path_and_singleprint metric could not be logged. Saved model loading will continue.
+2026-12-06 10:30:53,634 - INFO - Signatures found in model: [serving_default].
+2026-12-06 10:30:53,634 - WARNING - '--signature_def' not specified, using first signature: serving_default
+2026-12-06 10:30:53,635 - INFO - Output names: ['keras_layer']
+2026-12-06 10:30:53.978407: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:30:53.978613: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:30:57.285987: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:30:57.286170: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:30:57,693 - INFO - Using tensorflow=2.16.2, onnx=1.16.2, tf2onnx=1.17.0/None
+2026-12-06 10:30:57,693 - INFO - Using opset <onnx, 17>
+2026-12-06 10:30:57,902 - INFO - Computed 0 values for constant folding
+2026-12-06 10:30:58,721 - INFO - Optimizing ONNX model
+2026-12-06 10:31:00,105 - INFO - After optimization: BatchNormalization -52 (52->0), Const -241 (350->109), Identity -2 (2->0), Reshape -17 (17->0), Transpose -226 (227->1)
+2026-12-06 10:31:00,141 - INFO -
+2026-12-06 10:31:00,141 - INFO - Successfully converted TensorFlow model /work/io_flowcam_colour_beta_2025-04-28/feature_extractor to ONNX
+2026-12-06 10:31:00,141 - INFO - Model inputs: ['keras_layer_input']
+2026-12-06 10:31:00,141 - INFO - Model outputs: ['keras_layer']
+2026-12-06 10:31:00,141 - INFO - ONNX model is saved at /work/io_flowcam_colour_beta_2025-04-28/feature_extractor.onnx
+2026-12-06 10:31:06.833086: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:31:06.835725: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:31:06.846093: E external/local_xla/xla/stream_executor/cuda/cuda_fft.cc:479] Unable to register cuFFT factory: Attempting to register factory for plugin cuFFT when one has already been registered
+2026-12-06 10:31:06.866979: E external/local_xla/xla/stream_executor/cuda/cuda_dnn.cc:10575] Unable to register cuDNN factory: Attempting to register factory for plugin cuDNN when one has already been registered
+2026-12-06 10:31:06.867028: E external/local_xla/xla/stream_executor/cuda/cuda_blas.cc:1442] Unable to register cuBLAS factory: Attempting to register factory for plugin cuBLAS when one has already been registered
+2026-12-06 10:31:06.879337: I tensorflow/core/platform/cpu_feature_guard.cc:210] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+2026-12-06 10:31:07.679271: W tensorflow/compiler/tf2tensorrt/utils/py_utils.cc:38] TF-TRT Warning: Could not find TensorRT
+2026-12-06 10:31:09,244 - WARNING - ***IMPORTANT*** Installed protobuf is not cpp accelerated. Conversion will be extremely slow. See https://github.com/onnx/tensorflow-onnx/issues/1557
+2026-12-06 10:31:09,246 - WARNING - '--tag' not specified for saved_model. Using --tag serve
+2026-12-06 10:31:13,479 - INFO - Fingerprint not found. Saved model loading will continue.
+2026-12-06 10:31:13,479 - INFO - path_and_singleprint metric could not be logged. Saved model loading will continue.
+2026-12-06 10:31:13,498 - INFO - Signatures found in model: [serving_default].
+2026-12-06 10:31:13,498 - WARNING - '--signature_def' not specified, using first signature: serving_default
+2026-12-06 10:31:13,498 - INFO - Output names: ['keras_layer']
+2026-12-06 10:31:13.789538: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:31:13.789743: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:31:17.164825: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:31:17.165009: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:31:17,553 - INFO - Using tensorflow=2.16.2, onnx=1.16.2, tf2onnx=1.17.0/None
+2026-12-06 10:31:17,553 - INFO - Using opset <onnx, 17>
+2026-12-06 10:31:17,765 - INFO - Computed 0 values for constant folding
+2026-12-06 10:31:18,159 - INFO - Optimizing ONNX model
+2026-12-06 10:31:19,815 - INFO - After optimization: BatchNormalization -52 (52->0), Const -241 (350->109), Identity -2 (2->0), Reshape -17 (17->0), Transpose -226 (227->1)
+2026-12-06 10:31:19,851 - INFO -
+2026-12-06 10:31:19,851 - INFO - Successfully converted TensorFlow model /work/io_ifcb_crop_18px/feature_extractor to ONNX
+2026-12-06 10:31:19,851 - INFO - Model inputs: ['keras_layer_input']
+2026-12-06 10:31:19,851 - INFO - Model outputs: ['keras_layer']
+2026-12-06 10:31:19,851 - INFO - ONNX model is saved at /work/io_ifcb_crop_18px/feature_extractor.onnx
+2026-12-06 10:31:25.718132: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:31:25.720773: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:31:25.731075: E external/local_xla/xla/stream_executor/cuda/cuda_fft.cc:479] Unable to register cuFFT factory: Attempting to register factory for plugin cuFFT when one has already been registered
+2026-12-06 10:31:25.751440: E external/local_xla/xla/stream_executor/cuda/cuda_dnn.cc:10575] Unable to register cuDNN factory: Attempting to register factory for plugin cuDNN when one has already been registered
+2026-12-06 10:31:25.751489: E external/local_xla/xla/stream_executor/cuda/cuda_blas.cc:1442] Unable to register cuBLAS factory: Attempting to register factory for plugin cuBLAS when one has already been registered
+2026-12-06 10:31:25.763742: I tensorflow/core/platform/cpu_feature_guard.cc:210] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+2026-12-06 10:31:26.546788: W tensorflow/compiler/tf2tensorrt/utils/py_utils.cc:38] TF-TRT Warning: Could not find TensorRT
+2026-12-06 10:31:28,085 - WARNING - ***IMPORTANT*** Installed protobuf is not cpp accelerated. Conversion will be extremely slow. See https://github.com/onnx/tensorflow-onnx/issues/1557
+2026-12-06 10:31:28,087 - WARNING - '--tag' not specified for saved_model. Using --tag serve
+2026-12-06 10:31:32,717 - INFO - Fingerprint not found. Saved model loading will continue.
+2026-12-06 10:31:32,717 - INFO - path_and_singleprint metric could not be logged. Saved model loading will continue.
+2026-12-06 10:31:32,736 - INFO - Signatures found in model: [serving_default].
+2026-12-06 10:31:32,736 - WARNING - '--signature_def' not specified, using first signature: serving_default
+2026-12-06 10:31:32,736 - INFO - Output names: ['keras_layer']
+2026-12-06 10:31:32.929985: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:31:32.930165: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:31:37.776991: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:31:37.777189: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:31:38,231 - INFO - Using tensorflow=2.16.2, onnx=1.16.2, tf2onnx=1.17.0/None
+2026-12-06 10:31:38,231 - INFO - Using opset <onnx, 17>
+2026-12-06 10:31:38,436 - INFO - Computed 0 values for constant folding
+2026-12-06 10:31:38,826 - INFO - Optimizing ONNX model
+2026-12-06 10:31:40,364 - INFO - After optimization: BatchNormalization -52 (52->0), Const -241 (350->109), Identity -2 (2->0), Reshape -17 (17->0), Transpose -226 (227->1)
+2026-12-06 10:31:40,398 - INFO -
+2026-12-06 10:31:40,398 - INFO - Successfully converted TensorFlow model /work/io_planktoscope_2022-09/feature_extractor to ONNX
+2026-12-06 10:31:40,398 - INFO - Model inputs: ['keras_layer_input']
+2026-12-06 10:31:40,398 - INFO - Model outputs: ['keras_layer']
+2026-12-06 10:31:40,398 - INFO - ONNX model is saved at /work/io_planktoscope_2022-09/feature_extractor.onnx
+2026-12-06 10:31:46.419604: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:31:46.423257: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:31:46.434543: E external/local_xla/xla/stream_executor/cuda/cuda_fft.cc:479] Unable to register cuFFT factory: Attempting to register factory for plugin cuFFT when one has already been registered
+2026-12-06 10:31:46.455653: E external/local_xla/xla/stream_executor/cuda/cuda_dnn.cc:10575] Unable to register cuDNN factory: Attempting to register factory for plugin cuDNN when one has already been registered
+2026-12-06 10:31:46.455719: E external/local_xla/xla/stream_executor/cuda/cuda_blas.cc:1442] Unable to register cuBLAS factory: Attempting to register factory for plugin cuBLAS when one has already been registered
+2026-12-06 10:31:46.468281: I tensorflow/core/platform/cpu_feature_guard.cc:210] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+2026-12-06 10:31:47.295547: W tensorflow/compiler/tf2tensorrt/utils/py_utils.cc:38] TF-TRT Warning: Could not find TensorRT
+2026-12-06 10:31:48,889 - WARNING - ***IMPORTANT*** Installed protobuf is not cpp accelerated. Conversion will be extremely slow. See https://github.com/onnx/tensorflow-onnx/issues/1557
+2026-12-06 10:31:48,891 - WARNING - '--tag' not specified for saved_model. Using --tag serve
+2026-12-06 10:31:53,300 - INFO - Fingerprint not found. Saved model loading will continue.
+2026-12-06 10:31:53,300 - INFO - path_and_singleprint metric could not be logged. Saved model loading will continue.
+2026-12-06 10:31:53,319 - INFO - Signatures found in model: [serving_default].
+2026-12-06 10:31:53,319 - WARNING - '--signature_def' not specified, using first signature: serving_default
+2026-12-06 10:31:53,319 - INFO - Output names: ['keras_layer']
+2026-12-06 10:31:53.612954: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:31:53.613112: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:31:57.034568: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:31:57.034768: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:31:57,421 - INFO - Using tensorflow=2.16.2, onnx=1.16.2, tf2onnx=1.17.0/None
+2026-12-06 10:31:57,421 - INFO - Using opset <onnx, 17>
+2026-12-06 10:31:57,627 - INFO - Computed 0 values for constant folding
+2026-12-06 10:31:58,029 - INFO - Optimizing ONNX model
+2026-12-06 10:31:59,743 - INFO - After optimization: BatchNormalization -52 (52->0), Const -241 (350->109), Identity -2 (2->0), Reshape -17 (17->0), Transpose -226 (227->1)
+2026-12-06 10:31:59,777 - INFO -
+2026-12-06 10:31:59,777 - INFO - Successfully converted TensorFlow model /work/io_zoocam_2022-04-06/feature_extractor to ONNX
+2026-12-06 10:31:59,777 - INFO - Model inputs: ['keras_layer_input']
+2026-12-06 10:31:59,777 - INFO - Model outputs: ['keras_layer']
+2026-12-06 10:31:59,777 - INFO - ONNX model is saved at /work/io_zoocam_2022-04-06/feature_extractor.onnx
+2026-12-06 10:32:05.516327: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:32:05.518979: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:32:05.529305: E external/local_xla/xla/stream_executor/cuda/cuda_fft.cc:479] Unable to register cuFFT factory: Attempting to register factory for plugin cuFFT when one has already been registered
+2026-12-06 10:32:05.549676: E external/local_xla/xla/stream_executor/cuda/cuda_dnn.cc:10575] Unable to register cuDNN factory: Attempting to register factory for plugin cuDNN when one has already been registered
+2026-12-06 10:32:05.549721: E external/local_xla/xla/stream_executor/cuda/cuda_blas.cc:1442] Unable to register cuBLAS factory: Attempting to register factory for plugin cuBLAS when one has already been registered
+2026-12-06 10:32:05.561933: I tensorflow/core/platform/cpu_feature_guard.cc:210] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+2026-12-06 10:32:06.346007: W tensorflow/compiler/tf2tensorrt/utils/py_utils.cc:38] TF-TRT Warning: Could not find TensorRT
+2026-12-06 10:32:07,912 - WARNING - ***IMPORTANT*** Installed protobuf is not cpp accelerated. Conversion will be extremely slow. See https://github.com/onnx/tensorflow-onnx/issues/1557
+2026-12-06 10:32:07,914 - WARNING - '--tag' not specified for saved_model. Using --tag serve
+2026-12-06 10:32:13,176 - INFO - Fingerprint not found. Saved model loading will continue.
+2026-12-06 10:32:13,176 - INFO - path_and_singleprint metric could not be logged. Saved model loading will continue.
+2026-12-06 10:32:13,202 - INFO - Signatures found in model: [serving_default].
+2026-12-06 10:32:13,202 - WARNING - '--signature_def' not specified, using first signature: serving_default
+2026-12-06 10:32:13,203 - INFO - Output names: ['keras_layer']
+2026-12-06 10:32:13.573389: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:32:13.573586: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:32:16.994797: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:32:16.995017: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:32:17,406 - INFO - Using tensorflow=2.16.2, onnx=1.16.2, tf2onnx=1.17.0/None
+2026-12-06 10:32:17,406 - INFO - Using opset <onnx, 17>
+2026-12-06 10:32:17,620 - INFO - Computed 0 values for constant folding
+2026-12-06 10:32:18,028 - INFO - Optimizing ONNX model
+2026-12-06 10:32:19,834 - INFO - After optimization: BatchNormalization -52 (52->0), Const -241 (350->109), Identity -2 (2->0), Reshape -17 (17->0), Transpose -226 (227->1)
+2026-12-06 10:32:19,870 - INFO -
+2026-12-06 10:32:19,870 - INFO - Successfully converted TensorFlow model /work/io_flowcam_macro_2024-04/feature_extractor to ONNX
+2026-12-06 10:32:19,870 - INFO - Model inputs: ['keras_layer_input']
+2026-12-06 10:32:19,870 - INFO - Model outputs: ['keras_layer']
+2026-12-06 10:32:19,870 - INFO - ONNX model is saved at /work/io_flowcam_macro_2024-04/feature_extractor.onnx
+2026-12-06 10:32:26.619770: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:32:26.622605: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:32:26.632806: E external/local_xla/xla/stream_executor/cuda/cuda_fft.cc:479] Unable to register cuFFT factory: Attempting to register factory for plugin cuFFT when one has already been registered
+2026-12-06 10:32:26.653754: E external/local_xla/xla/stream_executor/cuda/cuda_dnn.cc:10575] Unable to register cuDNN factory: Attempting to register factory for plugin cuDNN when one has already been registered
+2026-12-06 10:32:26.653810: E external/local_xla/xla/stream_executor/cuda/cuda_blas.cc:1442] Unable to register cuBLAS factory: Attempting to register factory for plugin cuBLAS when one has already been registered
+2026-12-06 10:32:26.666314: I tensorflow/core/platform/cpu_feature_guard.cc:210] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+2026-12-06 10:32:27.452131: W tensorflow/compiler/tf2tensorrt/utils/py_utils.cc:38] TF-TRT Warning: Could not find TensorRT
+2026-12-06 10:32:28,998 - WARNING - ***IMPORTANT*** Installed protobuf is not cpp accelerated. Conversion will be extremely slow. See https://github.com/onnx/tensorflow-onnx/issues/1557
+2026-12-06 10:32:28,999 - WARNING - '--tag' not specified for saved_model. Using --tag serve
+2026-12-06 10:32:33,255 - INFO - Fingerprint not found. Saved model loading will continue.
+2026-12-06 10:32:33,255 - INFO - path_and_singleprint metric could not be logged. Saved model loading will continue.
+2026-12-06 10:32:33,274 - INFO - Signatures found in model: [serving_default].
+2026-12-06 10:32:33,274 - WARNING - '--signature_def' not specified, using first signature: serving_default
+2026-12-06 10:32:33,274 - INFO - Output names: ['keras_layer']
+2026-12-06 10:32:33.563603: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:32:33.563796: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:32:36.951763: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:32:36.951963: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:32:37,339 - INFO - Using tensorflow=2.16.2, onnx=1.16.2, tf2onnx=1.17.0/None
+2026-12-06 10:32:37,339 - INFO - Using opset <onnx, 17>
+2026-12-06 10:32:37,545 - INFO - Computed 0 values for constant folding
+2026-12-06 10:32:37,948 - INFO - Optimizing ONNX model
+2026-12-06 10:32:39,602 - INFO - After optimization: BatchNormalization -52 (52->0), Const -241 (350->109), Identity -2 (2->0), Reshape -17 (17->0), Transpose -226 (227->1)
+2026-12-06 10:32:39,638 - INFO -
+2026-12-06 10:32:39,638 - INFO - Successfully converted TensorFlow model /work/io_isiis/feature_extractor to ONNX
+2026-12-06 10:32:39,638 - INFO - Model inputs: ['keras_layer_input']
+2026-12-06 10:32:39,638 - INFO - Model outputs: ['keras_layer']
+2026-12-06 10:32:39,638 - INFO - ONNX model is saved at /work/io_isiis/feature_extractor.onnx
+2026-12-06 10:32:45.362686: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:32:45.365328: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:32:45.375816: E external/local_xla/xla/stream_executor/cuda/cuda_fft.cc:479] Unable to register cuFFT factory: Attempting to register factory for plugin cuFFT when one has already been registered
+2026-12-06 10:32:45.397340: E external/local_xla/xla/stream_executor/cuda/cuda_dnn.cc:10575] Unable to register cuDNN factory: Attempting to register factory for plugin cuDNN when one has already been registered
+2026-12-06 10:32:45.397399: E external/local_xla/xla/stream_executor/cuda/cuda_blas.cc:1442] Unable to register cuBLAS factory: Attempting to register factory for plugin cuBLAS when one has already been registered
+2026-12-06 10:32:45.409983: I tensorflow/core/platform/cpu_feature_guard.cc:210] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+2026-12-06 10:32:46.191382: W tensorflow/compiler/tf2tensorrt/utils/py_utils.cc:38] TF-TRT Warning: Could not find TensorRT
+2026-12-06 10:32:47,748 - WARNING - ***IMPORTANT*** Installed protobuf is not cpp accelerated. Conversion will be extremely slow. See https://github.com/onnx/tensorflow-onnx/issues/1557
+2026-12-06 10:32:47,749 - WARNING - '--tag' not specified for saved_model. Using --tag serve
+2026-12-06 10:32:51,995 - INFO - Fingerprint not found. Saved model loading will continue.
+2026-12-06 10:32:51,995 - INFO - path_and_singleprint metric could not be logged. Saved model loading will continue.
+2026-12-06 10:32:52,015 - INFO - Signatures found in model: [serving_default].
+2026-12-06 10:32:52,015 - WARNING - '--signature_def' not specified, using first signature: serving_default
+2026-12-06 10:32:52,015 - INFO - Output names: ['keras_layer']
+2026-12-06 10:32:52.302548: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:32:52.302720: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:32:55.360753: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:32:55.360923: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:32:55,608 - INFO - Using tensorflow=2.16.2, onnx=1.16.2, tf2onnx=1.17.0/None
+2026-12-06 10:32:55,608 - INFO - Using opset <onnx, 17>
+2026-12-06 10:32:55,799 - INFO - Computed 0 values for constant folding
+2026-12-06 10:32:56,163 - INFO - Optimizing ONNX model
+2026-12-06 10:32:57,670 - INFO - After optimization: BatchNormalization -52 (52->0), Const -241 (350->109), Identity -2 (2->0), Reshape -17 (17->0), Transpose -226 (227->1)
+2026-12-06 10:32:57,693 - INFO -
+2026-12-06 10:32:57,693 - INFO - Successfully converted TensorFlow model /work/io_UVP5HD-2024-01/feature_extractor to ONNX
+2026-12-06 10:32:57,693 - INFO - Model inputs: ['keras_layer_input']
+2026-12-06 10:32:57,693 - INFO - Model outputs: ['keras_layer']
+2026-12-06 10:32:57,693 - INFO - ONNX model is saved at /work/io_UVP5HD-2024-01/feature_extractor.onnx
+2026-12-06 10:33:03.486144: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:33:03.488912: I external/local_tsl/tsl/cuda/cudart_stub.cc:32] Could not find cuda drivers on your machine, GPU will not be used.
+2026-12-06 10:33:03.499399: E external/local_xla/xla/stream_executor/cuda/cuda_fft.cc:479] Unable to register cuFFT factory: Attempting to register factory for plugin cuFFT when one has already been registered
+2026-12-06 10:33:03.519985: E external/local_xla/xla/stream_executor/cuda/cuda_dnn.cc:10575] Unable to register cuDNN factory: Attempting to register factory for plugin cuDNN when one has already been registered
+2026-12-06 10:33:03.520032: E external/local_xla/xla/stream_executor/cuda/cuda_blas.cc:1442] Unable to register cuBLAS factory: Attempting to register factory for plugin cuBLAS when one has already been registered
+2026-12-06 10:33:03.532283: I tensorflow/core/platform/cpu_feature_guard.cc:210] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+2026-12-06 10:33:04.315980: W tensorflow/compiler/tf2tensorrt/utils/py_utils.cc:38] TF-TRT Warning: Could not find TensorRT
+2026-12-06 10:33:05,856 - WARNING - ***IMPORTANT*** Installed protobuf is not cpp accelerated. Conversion will be extremely slow. See https://github.com/onnx/tensorflow-onnx/issues/1557
+2026-12-06 10:33:05,858 - WARNING - '--tag' not specified for saved_model. Using --tag serve
+2026-12-06 10:33:10,304 - INFO - Fingerprint not found. Saved model loading will continue.
+2026-12-06 10:33:10,304 - INFO - path_and_singleprint metric could not be logged. Saved model loading will continue.
+2026-12-06 10:33:10,323 - INFO - Signatures found in model: [serving_default].
+2026-12-06 10:33:10,323 - WARNING - '--signature_def' not specified, using first signature: serving_default
+2026-12-06 10:33:10,323 - INFO - Output names: ['keras_layer']
+2026-12-06 10:33:10.473408: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:33:10.473594: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:33:13.912151: I tensorflow/core/grappler/devices.cc:66] Number of eligible GPUs (core count >= 8, compute capability >= 0.0): 0
+2026-12-06 10:33:13.912340: I tensorflow/core/grappler/clusters/single_machine.cc:361] Starting new session
+2026-12-06 10:33:14,298 - INFO - Using tensorflow=2.16.2, onnx=1.16.2, tf2onnx=1.17.0/None
+2026-12-06 10:33:14,298 - INFO - Using opset <onnx, 17>
+2026-12-06 10:33:14,508 - INFO - Computed 0 values for constant folding
+2026-12-06 10:33:14,904 - INFO - Optimizing ONNX model
+2026-12-06 10:33:16,427 - INFO - After optimization: BatchNormalization -52 (52->0), Const -241 (350->109), Identity -2 (2->0), Reshape -17 (17->0), Transpose -226 (227->1)
+2026-12-06 10:33:16,462 - INFO -
+2026-12-06 10:33:16,462 - INFO - Successfully converted TensorFlow model /work/io_zooscan/feature_extractor to ONNX
+2026-12-06 10:33:16,462 - INFO - Model inputs: ['keras_layer_input']
+2026-12-06 10:33:16,462 - INFO - Model outputs: ['keras_layer']
+2026-12-06 10:33:16,462 - INFO - ONNX model is saved at /work/io_zooscan/feature_extractor.onnx
+
+=== Traitement de /work/io_ifcb ===
+[INFO] crop.txt conservé tel quel (valeur='0')
+[OK] PCA exportée : dim_reducer.pickle -> dim_reducer.npz (shape=(50, 1792))
+[OK] ONNX généré : feature_extractor/ -> feature_extractor.onnx
+[INFO] Entrée détectée : name='keras_layer_input', shape=[16, 224, 224, 3], dtype=tensor(float)
+[PARITÉ CNN]    max |TF - ONNX| = 2.384e-06
+[PARITÉ FINALE] max |Ancien - Nouveau| = 4.292e-06
+[PARITÉ FINALE] Similarité cosinus = 1.00000000
+[SUCCÈS] io_ifcb migré et validé !
+
+=== Traitement de /work/io_flowcam ===
+[INFO] crop.txt conservé tel quel (valeur='31')
+[OK] PCA exportée : dim_reducer.pickle -> dim_reducer.npz (shape=(50, 1792))
+[OK] ONNX généré : feature_extractor/ -> feature_extractor.onnx
+[INFO] Entrée détectée : name='keras_layer_input', shape=[16, 224, 224, 3], dtype=tensor(float)
+[PARITÉ CNN]    max |TF - ONNX| = 1.287e-05
+[PARITÉ FINALE] max |Ancien - Nouveau| = 1.144e-05
+[PARITÉ FINALE] Similarité cosinus = 1.00000000
+[SUCCÈS] io_flowcam migré et validé !
+
+=== Traitement de /work/io_flowcam_no_scalebar ===
+[INFO] crop.txt conservé tel quel (valeur='0')
+[OK] PCA exportée : dim_reducer.pickle -> dim_reducer.npz (shape=(50, 1792))
+[OK] ONNX généré : feature_extractor/ -> feature_extractor.onnx
+[INFO] Entrée détectée : name='keras_layer_input', shape=[16, 224, 224, 3], dtype=tensor(float)
+[PARITÉ CNN]    max |TF - ONNX| = 1.287e-05
+[PARITÉ FINALE] max |Ancien - Nouveau| = 1.144e-05
+[PARITÉ FINALE] Similarité cosinus = 1.00000000
+[SUCCÈS] io_flowcam_no_scalebar migré et validé !
+
+=== Traitement de /work/io_lisst_holo_2026-06 ===
+[INFO] crop.txt conservé tel quel (valeur='0')
+[OK] PCA exportée : dim_reducer.pickle -> dim_reducer.npz (shape=(50, 1792))
+[OK] ONNX généré : feature_extractor/ -> feature_extractor.onnx
+[INFO] Entrée détectée : name='keras_layer_input', shape=[16, 224, 224, 3], dtype=tensor(float)
+[PARITÉ CNN]    max |TF - ONNX| = 7.391e-06
+[PARITÉ FINALE] max |Ancien - Nouveau| = 7.391e-06
+[PARITÉ FINALE] Similarité cosinus = 1.00000000
+[SUCCÈS] io_lisst_holo_2026-06 migré et validé !
+
+=== Traitement de /work/io_UVP5SD-2024-01 ===
+[INFO] crop.txt conservé tel quel (valeur='31')
+[OK] PCA exportée : dim_reducer.pickle -> dim_reducer.npz (shape=(50, 1280))
+[OK] ONNX généré : feature_extractor/ -> feature_extractor.onnx
+[INFO] Entrée détectée : name='keras_layer_input', shape=[16, 224, 224, 3], dtype=tensor(float)
+[PARITÉ CNN]    max |TF - ONNX| = 2.789e-05
+[PARITÉ FINALE] max |Ancien - Nouveau| = 1.836e-05
+[PARITÉ FINALE] Similarité cosinus = 1.00000000
+[SUCCÈS] io_UVP5SD-2024-01 migré et validé !
+
+=== Traitement de /work/io_loki_2024-04 ===
+[INFO] crop.txt conservé tel quel (valeur='32')
+[OK] PCA exportée : dim_reducer.pickle -> dim_reducer.npz (shape=(50, 1792))
+[OK] ONNX généré : feature_extractor/ -> feature_extractor.onnx
+[INFO] Entrée détectée : name='keras_layer_input', shape=[16, 224, 224, 3], dtype=tensor(float)
+[PARITÉ CNN]    max |TF - ONNX| = 9.060e-06
+[PARITÉ FINALE] max |Ancien - Nouveau| = 1.526e-05
+[PARITÉ FINALE] Similarité cosinus = 1.00000000
+[SUCCÈS] io_loki_2024-04 migré et validé !
+
+=== Traitement de /work/io_uvp6_beta_2022-01-26 ===
+[INFO] crop.txt conservé tel quel (valeur='31')
+[OK] PCA exportée : dim_reducer.pickle -> dim_reducer.npz (shape=(50, 1792))
+[OK] ONNX généré : feature_extractor/ -> feature_extractor.onnx
+[INFO] Entrée détectée : name='keras_layer_input', shape=[16, 224, 224, 3], dtype=tensor(float)
+[PARITÉ CNN]    max |TF - ONNX| = 3.302e-05
+[PARITÉ FINALE] max |Ancien - Nouveau| = 1.431e-05
+[PARITÉ FINALE] Similarité cosinus = 1.00000000
+[SUCCÈS] io_uvp6_beta_2022-01-26 migré et validé !
+
+=== Traitement de /work/io_flowcam_colour_beta_2025-04-28 ===
+[INFO] crop.txt conservé tel quel (valeur='31')
+[OK] PCA exportée : dim_reducer.pickle -> dim_reducer.npz (shape=(50, 1792))
+[OK] ONNX généré : feature_extractor/ -> feature_extractor.onnx
+[INFO] Entrée détectée : name='keras_layer_input', shape=[16, 224, 224, 3], dtype=tensor(float)
+[PARITÉ CNN]    max |TF - ONNX| = 8.583e-06
+[PARITÉ FINALE] max |Ancien - Nouveau| = 8.583e-06
+[PARITÉ FINALE] Similarité cosinus = 1.00000000
+[SUCCÈS] io_flowcam_colour_beta_2025-04-28 migré et validé !
+
+=== Traitement de /work/io_ifcb_crop_18px ===
+[INFO] crop.txt conservé tel quel (valeur='0')
+[OK] PCA exportée : dim_reducer.pickle -> dim_reducer.npz (shape=(50, 1792))
+[OK] ONNX généré : feature_extractor/ -> feature_extractor.onnx
+[INFO] Entrée détectée : name='keras_layer_input', shape=[16, 224, 224, 3], dtype=tensor(float)
+[PARITÉ CNN]    max |TF - ONNX| = 2.384e-06
+[PARITÉ FINALE] max |Ancien - Nouveau| = 4.292e-06
+[PARITÉ FINALE] Similarité cosinus = 1.00000000
+[SUCCÈS] io_ifcb_crop_18px migré et validé !
+
+=== Traitement de /work/io_planktoscope_2022-09 ===
+[INFO] crop.txt conservé tel quel (valeur='0')
+[OK] PCA exportée : dim_reducer.pickle -> dim_reducer.npz (shape=(50, 1792))
+[OK] ONNX généré : feature_extractor/ -> feature_extractor.onnx
+[INFO] Entrée détectée : name='keras_layer_input', shape=[16, 224, 224, 3], dtype=tensor(float)
+[PARITÉ CNN]    max |TF - ONNX| = 4.053e-06
+[PARITÉ FINALE] max |Ancien - Nouveau| = 4.351e-06
+[PARITÉ FINALE] Similarité cosinus = 1.00000000
+[SUCCÈS] io_planktoscope_2022-09 migré et validé !
+
+=== Traitement de /work/io_zoocam_2022-04-06 ===
+[INFO] crop.txt conservé tel quel (valeur='31')
+[OK] PCA exportée : dim_reducer.pickle -> dim_reducer.npz (shape=(50, 1792))
+[OK] ONNX généré : feature_extractor/ -> feature_extractor.onnx
+[INFO] Entrée détectée : name='keras_layer_input', shape=[16, 224, 224, 3], dtype=tensor(float)
+[PARITÉ CNN]    max |TF - ONNX| = 4.649e-06
+[PARITÉ FINALE] max |Ancien - Nouveau| = 4.768e-06
+[PARITÉ FINALE] Similarité cosinus = 1.00000000
+[SUCCÈS] io_zoocam_2022-04-06 migré et validé !
+
+=== Traitement de /work/io_flowcam_macro_2024-04 ===
+[INFO] crop.txt conservé tel quel (valeur='0')
+[OK] PCA exportée : dim_reducer.pickle -> dim_reducer.npz (shape=(50, 1792))
+[OK] ONNX généré : feature_extractor/ -> feature_extractor.onnx
+[INFO] Entrée détectée : name='keras_layer_input', shape=[16, 224, 224, 3], dtype=tensor(float)
+[PARITÉ CNN]    max |TF - ONNX| = 3.338e-06
+[PARITÉ FINALE] max |Ancien - Nouveau| = 1.907e-06
+[PARITÉ FINALE] Similarité cosinus = 1.00000000
+[SUCCÈS] io_flowcam_macro_2024-04 migré et validé !
+
+=== Traitement de /work/io_isiis ===
+[INFO] crop.txt conservé tel quel (valeur='31')
+[OK] PCA exportée : dim_reducer.pickle -> dim_reducer.npz (shape=(50, 1792))
+[OK] ONNX généré : feature_extractor/ -> feature_extractor.onnx
+[INFO] Entrée détectée : name='keras_layer_input', shape=[16, 224, 224, 3], dtype=tensor(float)
+[PARITÉ CNN]    max |TF - ONNX| = 1.967e-06
+[PARITÉ FINALE] max |Ancien - Nouveau| = 1.907e-06
+[PARITÉ FINALE] Similarité cosinus = 1.00000000
+[SUCCÈS] io_isiis migré et validé !
+
+=== Traitement de /work/io_UVP5HD-2024-01 ===
+[INFO] crop.txt conservé tel quel (valeur='31')
+[OK] PCA exportée : dim_reducer.pickle -> dim_reducer.npz (shape=(50, 1280))
+[OK] ONNX généré : feature_extractor/ -> feature_extractor.onnx
+[INFO] Entrée détectée : name='keras_layer_input', shape=[16, 224, 224, 3], dtype=tensor(float)
+[PARITÉ CNN]    max |TF - ONNX| = 2.217e-05
+[PARITÉ FINALE] max |Ancien - Nouveau| = 1.299e-05
+[PARITÉ FINALE] Similarité cosinus = 1.00000000
+[SUCCÈS] io_UVP5HD-2024-01 migré et validé !
+
+=== Traitement de /work/io_zooscan ===
+[INFO] crop.txt conservé tel quel (valeur='31')
+[OK] PCA exportée : dim_reducer.pickle -> dim_reducer.npz (shape=(50, 1792))
+[OK] ONNX généré : feature_extractor/ -> feature_extractor.onnx
+[INFO] Entrée détectée : name='keras_layer_input', shape=[16, 224, 224, 3], dtype=tensor(float)
+[PARITÉ CNN]    max |TF - ONNX| = 7.749e-06
+[PARITÉ FINALE] max |Ancien - Nouveau| = 6.199e-06
+[PARITÉ FINALE] Similarité cosinus = 1.00000000
+[SUCCÈS] io_zooscan migré et validé !

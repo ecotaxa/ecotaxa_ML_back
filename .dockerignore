@@ -1,0 +1,16 @@
+# Build context is the repo root (see docker/build_prod.sh), not docker/.
+# Keep the context small and avoid copying local caches into the image.
+.coverage
+.git
+.idea
+.tox
+.junie
+venv*
+build
+htmlcov
+coverage.xml
+*.log
+**/.mypy_cache
+**/.pytest_cache
+**/__pycache__
+**/*.pyc

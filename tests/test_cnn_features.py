@@ -107,6 +107,19 @@ def test_cnn_features_save_idempotent(database):
         assert (ret_feats == np.array(features, dtype="float32")).all()
 
 
+def test_save_rejects_wrong_feature_count(database):
+    prj_id = 1
+    with Service() as sce:
+        obj_ids = list(
+            DeepFeatures.find_missing(sce.session, Project(projid=prj_id)).keys()
+        )
+    # 49 columns instead of the expected 50
+    features_df = pd.DataFrame([[0.1] * 49], index=obj_ids[:1])
+    with Service() as sce:
+        with pytest.raises(ValueError, match="database expects 50"):
+            DeepFeatures.save(sce.session, features_df)
+
+
 def test_find_missing_uses_cnn_image_position(database):
     prj_id = 2
     with Service() as sce:

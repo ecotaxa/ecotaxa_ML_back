@@ -32,7 +32,7 @@ class JobServiceBase(Service, LogEmitter, ABC):
     """
     Common methods and data for asynchronous and long operations.
     This base class is for the short-lived instances which 'just' do some operations.
-    For long-lived objects, i.e. processes/threads @see JobScheduler class.
+    For long-lived objects, i.e. processes/threads @see JobsManager class.
     """
 
     JOB_TYPE: str  # To override in subclasses
@@ -97,7 +97,7 @@ class JobServiceBase(Service, LogEmitter, ABC):
                 logger.exception(e)
                 try:
                     # If the exception damaged the session, we might end up in:
-                    # sqlalchemy.exc.InternalError: (psycopg2.errors.InFailedSqlTransaction)
+                    # sqlalchemy.exc.InternalError: (psycopg.errors.InFailedSqlTransaction)
                     self.session.rollback()
                     with JobBO.get_for_update(self.session, self.job_id) as job_bo:
                         job_bo.state = DBJobStateEnum.Error
@@ -142,7 +142,7 @@ class JobServiceBase(Service, LogEmitter, ABC):
     # This app is a slave, no job creation
     # def create_job(self, job_type: str, user_id: UserIDT):
     #     args = self.init_args({})
-    #     # Add a pending job, to pick by runner thread, @see JobScheduler.py
+    #     # Add a pending job, to pick by runner thread, @see JobsManager.py
     #     new_job = JobBO.create_job(user_id, job_type, args)
     #     self.session.add(new_job)
     #     self.session.commit() # Uncomment to see the race condition in def test_log_file_exists_if_job_exists
@@ -157,12 +157,12 @@ class JobServiceBase(Service, LogEmitter, ABC):
     #     self.session.commit()
 
     def _get_job(self) -> Job:
-        job: Optional[Job] = self.session.query(Job).get(self.job_id)
+        job: Optional[Job] = self.session.get(Job, self.job_id)
         assert job is not None
         return job
 
     def _get_owner_id(self) -> UserIDT:
-        job: Optional[Job] = self.session.query(Job).get(self.job_id)
+        job: Optional[Job] = self.session.get(Job, self.job_id)
         assert job is not None
         return job.owner_id
 
@@ -261,7 +261,7 @@ class JobServiceOnProjectBase(JobServiceBase, ABC):
         super().__init__()
         self.prj_id: ProjectIDT = prj_id
         # Work vars, load straight away
-        prj = self.get_session().query(Project).get(prj_id)
+        prj = self.get_session().get(Project, prj_id)
         assert prj is not None
         self.prj = prj
 

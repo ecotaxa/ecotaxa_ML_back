@@ -11,7 +11,7 @@ from collections import Counter
 from typing import Dict, List, Tuple, Any, Optional
 
 import numpy as np
-from psycopg2.errors import UniqueViolation, DeadlockDetected
+from psycopg.errors import UniqueViolation, DeadlockDetected
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from BO.Classification import ClassifIDListT
@@ -20,7 +20,7 @@ from BO.Prediction import DeepFeatures
 from BO.Project import ProjectBO
 from BO.ProjectSet import LimitedInCategoriesProjectSet, FeatureConsistentProjectSet
 from BO.Rights import RightsBO, Action
-from BO.Training import TrainingBO
+from BO.Training import TrainingBO, PredictionBO
 from DB.Object import ObjectIDListT
 from DB.Project import Project
 from DB.helpers import Result
@@ -201,44 +201,43 @@ In second step 'Choice of Learning Set categories and size', where the learning 
         logger.debug("Numpy variances: %s", np_variances_per_feat)
 
         # Absent i.e. NaN values
-        np_nans = np.count_nonzero(np.isnan(np_learning_set), axis=0)
-        np_nans_per_feat = {feat: nanc for feat, nanc in zip(features, np_nans)}
+        nan_mask = np.isnan(np_learning_set)
+        np_nans = np.count_nonzero(nan_mask, axis=0)
+        np_nans_per_feat = {feat: int(nanc) for feat, nanc in zip(features, np_nans)}
         logger.debug("Numpy NaNs: %s", np_nans_per_feat)
 
         to_del = {}
-        # Remove columns with too many NaN
-        for a_feat, nan_count in np_nans_per_feat.items():
+        keep_mask = np.ones(nb_features, dtype=bool)
+        replacements = {}
+        for ndx, a_feat in enumerate(features):
+            nan_count = int(np_nans[ndx])
             missing_ratio = nan_count / obj_count
             if missing_ratio > self.MAX_NO_VAL:
+                # Remove columns with too many NaN
                 to_del[a_feat] = "%.02f%% missing" % (missing_ratio * 100)
-        # Remove columns with 0 variance, i.e. constant
-        for a_feat, vari in np_variances_per_feat.items():
-            if a_feat in to_del:
+                keep_mask[ndx] = False
                 continue
-            if vari == 0:
-                to_del[a_feat] = (
-                    "Constant :%s" % np_learning_set[0, features.index(a_feat)]
-                )
-        # Replace NaNs with median
-        replacements = {}
-        for a_feat, nan_count in np_nans_per_feat.items():
-            if (a_feat in to_del) or nan_count == 0:
+            if np_variances_per_feat[a_feat] == 0:
+                # Remove columns with 0 variance, i.e. constant
+
+                to_del[a_feat] = "Constant :%s" % np_learning_set[0, ndx]
+                keep_mask[ndx] = False
                 continue
-            ndx = features.index(a_feat)
-            med = np_medians_per_feat[a_feat]
-            nb_repls = 0
-            for line in range(obj_count):
-                if np.isnan(np_learning_set[line, ndx]):
-                    np_learning_set[line, ndx] = med
-                    nb_repls += 1
-            replacements[a_feat] = (nb_repls, med)
+            if nan_count > 0:
+                # Replace NaNs with median
+                med = np_medians_per_feat[a_feat]
+                np_learning_set[nan_mask[:, ndx], ndx] = med
+                replacements[a_feat] = (nan_count, med)
         logger.info("NaN replacements: %s", replacements)
 
         # Drop useless features
-        to_del_ndx = [features.index(a_feat) for a_feat in to_del.keys()]
-        clean_np_features = np.delete(np_learning_set, to_del_ndx, axis=1)
+        clean_np_features = (
+            np_learning_set if np.all(keep_mask) else np_learning_set[:, keep_mask]
+        )
         logger.info("Dropped features: %s", to_del)
-        used_features = [a_feat for a_feat in features if a_feat not in to_del]
+        used_features = [
+            a_feat for ndx, a_feat in enumerate(features) if keep_mask[ndx]
+        ]
 
         # In case, add deep features
         if self.req.use_scn:
@@ -300,6 +299,8 @@ In second step 'Choice of Learning Set categories and size', where the learning 
         )
         logger.info("Execute SQL : %s" % sql)
         res: Result = self.ro_session.execute(text(sql), params)
+        # TODO: All the RS goes into memory (psycopg) even if we only consume by chunks
+        # maybe worth using a cursor (which might expire) or use an intermediate file e.g. .npz
         return res
 
     CHUNK_SIZE = 10000
@@ -316,7 +317,7 @@ In second step 'Choice of Learning Set categories and size', where the learning 
         """
         Do the classification job itself, read lines from the DB, classify them and write-back the result.
         """
-        # psycopg2 buffers SELECT results client-side, so rowcount is exact here.
+        # psycopg buffers SELECT results client-side, so rowcount is exact here.
         total_rows = tgt_res.rowcount  # type: ignore # case1
         assert total_rows >= 0, "Target selection rowcount is not available"
         logger.info(
@@ -341,7 +342,9 @@ In second step 'Choice of Learning Set categories and size', where the learning 
                 )
                 np_chunk = np.concatenate([np_chunk, np_deep_features_chunk], axis=1)
             logger.info("Predicting one chunk of %d objects", len(obj_ids))
-            list_classif_ids, list_scores = classifier.predict_all(np_chunk)
+            list_classif_ids, list_scores = classifier.predict_all(
+                np_chunk, PredictionBO.MAX_PREDICTIONS_PER_OBJECT
+            )
             logger.info("Predicted %d objects, writing classifications", len(obj_ids))
             target_obj_set = EnumeratedObjectSet(self.session, obj_ids)
             try:
@@ -349,7 +352,10 @@ In second step 'Choice of Learning Set categories and size', where the learning 
                     training, list_classif_ids, list_scores
                 )
                 nb_changes += nb_upd
-                logger.info("Changes :%s", str(all_changes)[:1000])
+                logger.info(
+                    "Changes :%s",
+                    str({k: len(v) for k, v in all_changes.items()})[:1000],
+                )
                 training.advance()
                 self.session.commit()
             except (IntegrityError, OperationalError) as e:
@@ -367,9 +373,7 @@ In second step 'Choice of Learning Set categories and size', where the learning 
                 )
                 return None
             done_count += len(obj_ids)
-            self._report_classification_progress(
-                done_count, total_rows, progress_range
-            )
+            self._report_classification_progress(done_count, total_rows, progress_range)
             if len(obj_ids) < self.CHUNK_SIZE:
                 break
         if nb_changes == 0:

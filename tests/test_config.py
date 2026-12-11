@@ -5,10 +5,20 @@ import numpy as np
 
 os.environ["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
 
+import pytest
+
 from API_operations.GPU_Prediction import GPUPredictForProject
+from DB.CNNFeatureVector import N_DEEP_FEATURES
 from ML.Deep_features_extractor import DeepFeaturesExtractor
 from ML.Random_forest_classifier import OurRandomForestClassifier
 from helpers.AppConfig import Config
+
+
+@pytest.fixture(autouse=True)
+def _reset_config_singleton():
+    Config.reset()
+    yield
+    Config.reset()
 
 
 def test_config_batch_size_and_workers_defaults(monkeypatch, tmp_path):
@@ -59,7 +69,8 @@ def test_ml_classes_accept_batch_size_and_workers(monkeypatch):
     fe_mock = MagicMock()
     fe_mock.predict.return_value = np.zeros((1, 4))
     pca_mock = MagicMock()
-    pca_mock.transform.return_value = np.zeros((1, 2))
+    pca_mock.n_features_in_ = 4
+    pca_mock.transform.return_value = np.zeros((1, N_DEEP_FEATURES))
     import pandas as pd
 
     df = pd.DataFrame({"img_path": ["a.png"]}, index=[1])

@@ -3,8 +3,12 @@
 # Copyright (C) 2015-2024  Picheral, Colin, Irisson (UPMC-CNRS)
 #
 # The virtual columns for Object
-from .Object import ObjectHeader
-from .Object import PREDICTED_CLASSIF_QUAL, VALIDATED_CLASSIF_QUAL, DUBIOUS_CLASSIF_QUAL
+from .Object import (
+    ObjectHeader,
+    PREDICTED_CLASSIF_QUAL,
+    VALIDATED_CLASSIF_QUAL,
+    DUBIOUS_CLASSIF_QUAL,
+)
 from .helpers.VirtualColumn import VirtualColumnSet, VirtualColumn
 
 
@@ -25,7 +29,7 @@ class ImageCountVirtualColumn(VirtualColumn):
 
     @staticmethod
     def filler(header: ObjectHeader):
-        return len(header.all_images)  # type: ignore
+        return len(header.all_images)
 
 
 class RandomValueVirtualColumn(VirtualColumn):

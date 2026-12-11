@@ -383,8 +383,18 @@ class ProjectBO(object):
         sql = text(
             f"""
         SELECT 1 FROM projects WHERE projid = :prjid FOR NO KEY UPDATE;
+        """
+        )  # Prevent simultaneous updates from e.g. jobs without blocking child FK checks
+        session.execute(sql, {"prjid": projid})
+        sql = text(
+            f"""
         DELETE FROM projects_taxo_stat pts
          WHERE pts.projid = :prjid;
+        """
+        )
+        session.execute(sql, {"prjid": projid})
+        sql = text(
+            f"""
         INSERT INTO projects_taxo_stat(projid, id, nbr, nbr_v, nbr_d, nbr_p)
         SELECT {RECURS_HINT} sam.projid, COALESCE(obh.classif_id, -1) id, COUNT(*) nbr,
                COUNT(CASE WHEN obh.classif_qual = '"""

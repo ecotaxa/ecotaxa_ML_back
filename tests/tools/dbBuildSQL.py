@@ -145,6 +145,7 @@ class EcoTaxaDBFrom0(object):
         environ["APP_CONFIG"] = str(self.conf_file)
         from helpers.AppConfig import Config
 
+        Config.reset()
         app_config = Config()
 
         def drop(user: str = "postgres", password: str = "", db_name: str = ""):

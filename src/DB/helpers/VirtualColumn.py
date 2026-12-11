@@ -46,7 +46,7 @@ class VirtualColumnSet(VirtualColumnSetT):
         data[idx] = trsf(data[idx])
 
     def get_transformers(self, res: Result, offset_to_data: int) -> List[partial]:
-        col_descs = res.cursor.description  # type:ignore # case5
+        col_descs = res.cursor.description  # type: ignore # case5
         ret = []
         vc: VirtualColumn
         for name, vc in self.items():

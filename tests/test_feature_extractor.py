@@ -61,10 +61,12 @@ def test_deep_features_extractor(saved_models, deep_extractor, test_images):
     res = deep_extractor.run(test_images, THE_MODEL)
     # res.to_csv(os.path.join(TEST_DIR, "ref_deep_features.csv"))
     # Compare with expected
-    expected = pd.read_csv(os.path.join(HERE, "data/ref_deep_features.csv"), index_col="id")
+    expected = pd.read_csv(
+        os.path.join(HERE, "data/ref_deep_features.csv"), index_col="id"
+    )
     # Columns in CSV are strings "0", "1", etc.
     res.columns = res.columns.astype(str)
-    tolerance = 0.05 if sys.version_info[:2] == (3, 12) else 0.001
+    tolerance = 0.001
     pd.testing.assert_frame_equal(res, expected, atol=tolerance, check_dtype=False)
 
 
@@ -106,3 +108,83 @@ def test_generator_logs_unreadable_image(tmp_path, monkeypatch):
     assert any(
         "IMAGE COULD NOT BE READ:" in err and str(bad_img) in err for err in errors
     )
+
+
+def test_generator_keeps_labels_aligned_when_image_is_skipped(tmp_path):
+    import cv2
+    import numpy as np
+    from ML.helpers.generator import EcoTaxaGenerator
+
+    image = np.zeros((10, 10, 3), dtype=np.uint8)
+    paths = []
+    for i in range(3):
+        path = tmp_path / ("img%d.png" % i)
+        cv2.imwrite(str(path), image + i)
+        paths.append(str(path))
+    # Break the middle image so it is skipped
+    paths[1] = str(tmp_path / "missing.png")
+
+    gen = EcoTaxaGenerator(
+        images_paths=paths,
+        input_shape=(224, 224, 3),
+        labels=["a", "b", "c"],
+        classes=["a", "b", "c"],
+        batch_size=3,
+        on_error="skip",
+    )
+    images, labels, valid_indexes = gen.get_batch_with_indexes(0)
+
+    assert valid_indexes == [0, 2]
+    assert images.shape == (2, 224, 224, 3)
+    # Labels must follow the loaded images, i.e. a and c, not a and b
+    assert labels.tolist() == [[1, 0, 0], [0, 0, 1]]
+
+
+def test_generator_raises_in_strict_mode(tmp_path):
+    from ML.helpers.generator import EcoTaxaGenerator, ImageReadError
+
+    gen = EcoTaxaGenerator(
+        images_paths=[str(tmp_path / "missing.png")],
+        input_shape=(224, 224, 3),
+        batch_size=1,
+        on_error="raise",
+    )
+    with pytest.raises(ImageReadError, match="IMAGE NOT FOUND"):
+        gen[0]
+
+
+def test_model_loading_is_cached(saved_models, deep_extractor):
+    assert THE_MODEL in saved_models.list()
+    first = deep_extractor.load_model(THE_MODEL)
+    second = deep_extractor.load_model(THE_MODEL)
+    assert first[1] is second[1]
+    assert first[2] is second[2]
+
+
+def test_model_cache_replaces_on_different_model(
+    saved_models, deep_extractor, monkeypatch
+):
+    load_calls = []
+    real_load = deep_extractor.model_dir.extractor_path
+
+    def fake_extractor_path(name):
+        load_calls.append(name)
+        return real_load(THE_MODEL)
+
+    real_reducer_path = saved_models.reducer_pickle_path(THE_MODEL)
+    monkeypatch.setattr(deep_extractor.model_dir, "extractor_path", fake_extractor_path)
+    monkeypatch.setattr(
+        deep_extractor.model_dir,
+        "reducer_pickle_path",
+        lambda name: real_reducer_path,
+    )
+
+    first = deep_extractor.load_model(THE_MODEL)
+    assert deep_extractor.load_model(THE_MODEL) is first
+    assert load_calls == [THE_MODEL]
+
+    second = deep_extractor.load_model("other_model")
+    assert second is not first
+    assert load_calls == [THE_MODEL, "other_model"]
+    assert deep_extractor.load_model("other_model") is second
+    assert load_calls == [THE_MODEL, "other_model"]

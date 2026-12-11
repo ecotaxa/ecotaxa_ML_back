@@ -8,9 +8,44 @@ import os
 
 import numpy as np
 import tensorflow as tf
-import tensorflow_addons as tfa
 import tensorflow_hub as hub
 from tensorflow.keras import layers, optimizers, losses, callbacks
+
+
+class SigmoidFocalCrossEntropy(losses.Loss):
+    """
+    Focal loss for binary/multi-label classification.
+
+    This replaces ``tensorflow_addons.losses.SigmoidFocalCrossEntropy``, as
+    tensorflow-addons is discontinued and has no Python 3.14 support.
+    """
+
+    def __init__(
+        self,
+        alpha=0.25,
+        gamma=2.0,
+        from_logits=False,
+        reduction=losses.Reduction.SUM_OVER_BATCH_SIZE,
+        name="sigmoid_focal_crossentropy",
+    ):
+        super().__init__(name=name, reduction=reduction)
+        self.alpha = alpha
+        self.gamma = gamma
+        self.from_logits = from_logits
+
+    def call(self, y_true, y_pred):
+        y_true = tf.cast(y_true, y_pred.dtype)
+        if self.from_logits:
+            y_pred = tf.nn.sigmoid(y_pred)
+        epsilon = tf.keras.backend.epsilon()
+        y_pred = tf.clip_by_value(y_pred, epsilon, 1.0 - epsilon)
+        p_t = y_true * y_pred + (1.0 - y_true) * (1.0 - y_pred)
+        alpha_factor = y_true * self.alpha + (1.0 - y_true) * (1.0 - self.alpha)
+        modulating_factor = tf.pow(1.0 - p_t, self.gamma)
+        cross_entropy = tf.keras.backend.binary_crossentropy(
+            y_true, y_pred, from_logits=False
+        )
+        return alpha_factor * modulating_factor * cross_entropy
 
 
 def Create(
@@ -117,7 +152,7 @@ def Compile(
         # https://www.tensorflow.org/api_docs/python/tf/keras/losses/SparseCategoricalCrossentropy
         # to avoid having to one-hot encode the labels
     elif loss == "sfce":
-        loss = tfa.losses.SigmoidFocalCrossEntropy(
+        loss = SigmoidFocalCrossEntropy(
             from_logits=True, reduction=losses.Reduction.SUM_OVER_BATCH_SIZE
         )
 
